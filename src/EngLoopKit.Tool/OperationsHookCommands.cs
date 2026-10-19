@@ -700,6 +700,7 @@ public static class OperationsHookCommands
         ValidateCollection(root, collection, allowToolIdentityUpgrade);
         Ensure(collectionRelative == CollectionRelativePath(collection.SessionHash), "postmortem-route-collection-path-mismatch");
         Ensure(string.Equals(token, collection.Token, StringComparison.Ordinal), "postmortem-route-token-mismatch");
+        Ensure(!File.Exists(GatePath(root, collection.SessionHash, "postmortem")), "postmortem-route-gate-already-exists");
         ValidatePostmortemRouteScope(root, incidents, postmortem);
         var confirmationPath = Path.Combine(root, confirmationRelative.Replace('/', Path.DirectorySeparatorChar));
         Ensure(confirmationRelative == ConfirmationRelativePath(collection.SessionHash), "postmortem-route-confirmation-path-mismatch");
