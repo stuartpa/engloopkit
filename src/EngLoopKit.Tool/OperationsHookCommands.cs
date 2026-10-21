@@ -700,12 +700,20 @@ public static class OperationsHookCommands
         ValidateCollection(root, collection, allowToolIdentityUpgrade);
         Ensure(collectionRelative == CollectionRelativePath(collection.SessionHash), "postmortem-route-collection-path-mismatch");
         Ensure(string.Equals(token, collection.Token, StringComparison.Ordinal), "postmortem-route-token-mismatch");
+        Ensure(!File.Exists(GatePath(root, collection.SessionHash, "postmortem")), "postmortem-route-gate-already-exists");
         ValidatePostmortemRouteScope(root, incidents, postmortem);
         var confirmationPath = Path.Combine(root, confirmationRelative.Replace('/', Path.DirectorySeparatorChar));
         Ensure(confirmationRelative == ConfirmationRelativePath(collection.SessionHash), "postmortem-route-confirmation-path-mismatch");
         Ensure(File.Exists(confirmationPath), "postmortem-route-confirmation-missing");
         var confirmation = ReadConfirmation(confirmationPath);
         ValidateConfirmation(root, collection, confirmation, incidents, postmortem);
+        foreach (var historicalRelative in new[] { BindingRelativePath(collection.SessionHash),
+            PostmortemIntentRelativePath(collection.SessionHash) })
+        {
+            var historicalPath = Path.Combine(root, historicalRelative.Replace('/', Path.DirectorySeparatorChar));
+            if (File.Exists(historicalPath))
+                File.Move(historicalPath, historicalPath + ".history." + FileSha256(historicalPath) + ".json");
+        }
         var bound = WritePostmortemBinding(root, collection.SessionHash, collection.Head, incidents, postmortem,
             FileSha256(confirmationPath), confirmation.ToolUseId);
         File.Delete(collectionPath);
@@ -1289,7 +1297,8 @@ public static class OperationsHookCommands
             || response.ValueKind == JsonValueKind.Object
                 && (response.TryGetProperty("isError", out var isError) && isError.ValueKind == JsonValueKind.True
                     || response.TryGetProperty("error", out var error) && error.ValueKind is not JsonValueKind.Null and not JsonValueKind.Undefined)
-            || !File.Exists(Path.Combine(root, BindingRelativePath(sessionHash).Replace('/', Path.DirectorySeparatorChar))))
+            || !File.Exists(Path.Combine(root, BindingRelativePath(sessionHash).Replace('/', Path.DirectorySeparatorChar)))
+            || !File.Exists(GatePath(root, sessionHash, "postmortem")))
             return false;
         try
         {
