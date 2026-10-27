@@ -203,6 +203,65 @@ public sealed class OperationsLearningHookTests : IDisposable
         Assert.False(File.Exists(Path.Combine(repo, collection.Path.Replace('/', Path.DirectorySeparatorChar))));
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void NaturalLanguagePostmortem_confirmedRoutePreservesOrphanedReceiptWithoutBlockingNewBinding(bool retry, bool tampered)
+    {
+        var repo = CreateRepository();
+        const string session = "orphaned-postmortem-binding";
+        _ = BeginCollection(repo, session);
+        var bindingPath = Path.Combine(repo, ".engloop", "out", "postmortem-context",
+            Sha256ForTest(session) + ".binding.json");
+        var intentPath = Path.Combine(repo, ".engloop", "out", "postmortem-context",
+            Sha256ForTest(session) + ".operator-intent.json");
+        const string historicalReceipt = "{\"SchemaVersion\":\"1.0\",\"Postmortem\":\"PM004-historical\"}";
+        const string historicalIntent = "{\"historical\":true}";
+        File.WriteAllText(bindingPath, historicalReceipt);
+        File.WriteAllText(intentPath, historicalIntent);
+        const string postmortem = ".engloop/postmortems/PM005-confirmed-after-orphan.md";
+        var registryPath = Path.Combine(repo, ".engloop", "numbering-registry.md");
+        var registry = File.ReadAllText(registryPath);
+        if (retry) File.WriteAllText(registryPath, "# invalid registry\n");
+
+        var confirmed = AnswerCollection(repo, session, ["IN001"], postmortem, "Confirm", autoBind: true);
+        var result = confirmed.Result;
+        if (retry)
+        {
+            AssertPostToolContext(result, "POSTMORTEM_ROUTE_BIND_FAILED");
+            Assert.Equal(historicalReceipt, File.ReadAllText(bindingPath));
+            Assert.Equal(historicalIntent, File.ReadAllText(intentPath));
+            File.WriteAllText(registryPath, registry);
+            if (tampered)
+            {
+                var confirmationPath = Path.Combine(repo, ".engloop", "out", "postmortem-context",
+                    Sha256ForTest(session) + ".confirmation.json");
+                var confirmation = JsonNode.Parse(File.ReadAllText(confirmationPath))!.AsObject();
+                confirmation["ToolUseId"] = string.Empty;
+                File.WriteAllText(confirmationPath, confirmation.ToJsonString());
+            }
+            result = RunPostTool(repo, session, "read_file", new { filePath = registryPath }, new { content = registry });
+        }
+
+        var historyPath = bindingPath + ".history." + Sha256ForTest(historicalReceipt) + ".json";
+        if (tampered)
+        {
+            AssertPostToolContext(result, "POSTMORTEM_ROUTE_BIND_FAILED");
+            Assert.False(File.Exists(historyPath));
+            Assert.Equal(historicalReceipt, File.ReadAllText(bindingPath));
+            Assert.Equal(historicalIntent, File.ReadAllText(intentPath));
+            return;
+        }
+        AssertPostToolContext(result, "POSTMORTEM_ROUTE_BOUND", "OPERATIONS_LEARNING_SCOPE_ACTIVE");
+        Assert.Equal(historicalReceipt, File.ReadAllText(historyPath));
+        Assert.Equal(historicalIntent, File.ReadAllText(intentPath + ".history." + Sha256ForTest(historicalIntent) + ".json"));
+        Assert.False(File.Exists(intentPath));
+        Assert.NotEqual(historicalReceipt, File.ReadAllText(bindingPath));
+        var allowed = RunGuard(repo, session, "apply_patch", new { input = "*** Add File: " + postmortem });
+        AssertBoundGuardContext(allowed.Output, postmortem);
+    }
+
     [Fact]
     public void NaturalLanguagePostmortem_canonicalNumberRegistryBindsIN021ToPM058WithoutStabilizationClaims()
     {
