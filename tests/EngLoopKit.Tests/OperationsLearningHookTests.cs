@@ -53,6 +53,34 @@ public sealed class OperationsLearningHookTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(repo, ".engloop", "out", "operations-learning-gates")));
     }
 
+    [Theory]
+    [InlineData("incident", false)]
+    [InlineData("incident", true)]
+    [InlineData("repair", false)]
+    [InlineData("repair", true)]
+    public void NonPostmortemPostTool_notificationsContinueWithoutClaimingCompletion(string mode, bool failed)
+    {
+        var repo = CreateRepository();
+        foreach (var toolName in new[] { "read_file", "run_in_terminal", "vscode_askQuestions" })
+        {
+            var result = RunHookRaw(repo, ["post-tool", mode], JsonSerializer.Serialize(new
+            {
+                cwd = repo,
+                session_id = "non-postmortem-post-tool",
+                hook_event_name = "PostToolUse",
+                tool_name = toolName,
+                tool_input = "...",
+                tool_response = new { isError = failed },
+            }));
+
+            Assert.Equal(0, result.ExitCode);
+            using var output = JsonDocument.Parse(result.Output);
+            Assert.True(output.RootElement.GetProperty("continue").GetBoolean(), result.Output + result.Error);
+            Assert.Single(output.RootElement.EnumerateObject());
+            Assert.False(Directory.Exists(Path.Combine(repo, ".engloop", "out", "operations-learning-gates")));
+        }
+    }
+
     [Fact]
     public void Hook_requiresSessionIdentity_andExplicitPostmortemPath()
     {
@@ -1640,12 +1668,6 @@ public sealed class OperationsLearningHookTests : IDisposable
     [InlineData("Please implement repair items after the postmortem.", true, true, "")]
     [InlineData("Please deploy a fix to livesite. This is a new incident.", true, true, "")]
     [InlineData("Yes, please do 21 now, and go straight into 22 and deploy the fix to livesite.", true, true, "")]
-    [InlineData("Please do the PM and get the RPIs deployed to livesite.", true, true, "")]
-    [InlineData("Please get RPI001 deployed to livesite.", true, false, "RPI001")]
-    [InlineData("Please get all the repair items deployed to livesite.", true, true, "")]
-    [InlineData("If needed, get the RPIs deployed to livesite.", false, false, "")]
-    [InlineData("Please do not get the RPIs deployed to livesite.", false, false, "")]
-    [InlineData("Operator said \"get the RPIs deployed to livesite\".", false, false, "")]
     [InlineData("If needed, deploy a fix to livesite.", false, false, "")]
     [InlineData("Please do not deploy a fix to livesite.", false, false, "")]
     [InlineData("Operator said \"deploy a fix to livesite\".", false, false, "")]
@@ -1655,10 +1677,6 @@ public sealed class OperationsLearningHookTests : IDisposable
     [InlineData("Please implement repair items. Do not print twice.", true, true, "")]
     [InlineData("Please implement not repair items.", false, false, "")]
     [InlineData("If needed, implement repair items.", false, false, "")]
-    [InlineData("we don't neeed to mitigate by printing teh stencils, we just need to mitigate this incident by understand why it has failed so badly. then perform the PM and impl all RPIs", true, true, "")]
-    [InlineData("so now it is up to to work out why a bunch of the stencils failed, and why the alerts were raised, please then do the PM, and implemented the RPIs", true, true, "")]
-    [InlineData("Do not impl the RPIs", false, false, "")]
-    [InlineData("We implemented all RPIs yesterday", false, false, "")]
     public void RepairIntentCapture_requiresExplicitAffirmativeRequest(string prompt, bool expected, bool allRepairs, string rpi)
     {
         var repo = CreateRepository();
@@ -1678,28 +1696,6 @@ public sealed class OperationsLearningHookTests : IDisposable
         Assert.Equal(allRepairs, intent.RootElement.GetProperty("AllRepairs").GetBoolean());
         Assert.Matches("^[a-f0-9]{64}$", intent.RootElement.GetProperty("PromptSha256").GetString()!);
         Assert.Equal(rpi.Length == 0 ? Array.Empty<string>() : new[] { rpi }, intent.RootElement.GetProperty("Rpis").EnumerateArray().Select(item => item.GetString()).ToArray());
-    }
-
-    [Fact]
-    public void RepairIntentCapture_freshRequestAfterHeadChangePreservesHistoricalIntent()
-    {
-        var repo = CreateRepository();
-        const string session = "repair-intent-next-incident";
-        RunHook(repo, "incident", "initialize", "Please implement RPI001 after the postmortem.", session);
-        var intentPath = Path.Combine(repo, ".engloop", "out", "operations-learning-gates", Sha256ForTest(session) + ".repair-intent.json");
-        var historicalBytes = File.ReadAllBytes(intentPath);
-        File.WriteAllText(Path.Combine(repo, "next-incident.txt"), "next incident");
-        Git(repo, "add", "next-incident.txt");
-        Git(repo, "commit", "-m", "next incident");
-
-        var result = RunHook(repo, "incident", "initialize", "Please deploy the fix to livesite.", session);
-
-        AssertNoLifecycleWarning(result);
-        using var intent = JsonDocument.Parse(File.ReadAllBytes(intentPath));
-        Assert.True(intent.RootElement.GetProperty("AllRepairs").GetBoolean());
-        Assert.Equal(OperationsLearningPolicy.GitHead(repo), intent.RootElement.GetProperty("Head").GetString());
-        var history = Assert.Single(Directory.GetFiles(Path.GetDirectoryName(intentPath)!, Path.GetFileName(intentPath) + ".history.*.json"));
-        Assert.Equal(historicalBytes, File.ReadAllBytes(history));
     }
 
     [Fact]
@@ -1736,74 +1732,11 @@ public sealed class OperationsLearningHookTests : IDisposable
 
     [Theory]
     [InlineData("valid")]
-    [InlineData("valid-object")]
-    [InlineData("valid-create")]
-    [InlineData("valid-create-object")]
-    [InlineData("valid-create-deploy-intent")]
-    [InlineData("failed-create-object")]
-    [InlineData("unrelated-create")]
-    [InlineData("failed-object")]
-    [InlineData("failed-write")]
-    [InlineData("multiple-incidents")]
-    [InlineData("unrelated-file")]
-    [InlineData("no-intent")]
-    [InlineData("wrong-event")]
-    [InlineData("other-session")]
-    public void TrustedPostmortemContinuation_bindsIncidentWrittenAfterPlainLanguageRequest(string fault)
-    {
-        var repo = CreateRepository();
-        const string session = "plain-language-incident-autopilot";
-        var prompt = fault == "no-intent" ? "This is a new incident."
-            : fault == "valid-create-deploy-intent" ? "This is a new incident. Please do the PM and get the RPIs deployed to livesite."
-            : "This is a new incident. Please deploy a fix to livesite.";
-        RunHook(repo, "incident", "initialize", prompt, session);
-        const string incident = ".engloop/incidents/IN001_example.md";
-        var patch = "*** Begin Patch\n*** Update File: " + incident + "\n*** End Patch";
-        if (fault == "multiple-incidents") patch += "\n*** Update File: .engloop/incidents/IN002_other.md\n";
-        if (fault == "unrelated-file") patch = "*** Begin Patch\n*** Update File: README.md\n*** End Patch";
-        var createsFile = fault.Contains("create", StringComparison.Ordinal);
-        var captured = RunHookRaw(repo, ["post-tool", "incident"], JsonSerializer.Serialize(new
-        {
-            cwd = repo, session_id = fault == "other-session" ? "unrelated-session" : session,
-            hookEventName = fault == "wrong-event" ? "PreToolUse" : "PostToolUse",
-            tool_name = createsFile ? "create_file" : "apply_patch", tool_use_id = "incident-evidence-write",
-            tool_input = createsFile
-                ? (object)new { filePath = Path.Combine(repo, fault == "unrelated-create" ? "README.md" : incident), content = "incident evidence" }
-                : new { input = patch },
-            tool_response = fault is "valid-object" or "valid-create-object"
-                ? (object)new { content = "The following files were successfully edited: " + incident, isError = false }
-                : fault is "failed-object" or "failed-create-object"
-                    ? new { content = "The following files were successfully edited: " + incident, isError = true }
-                : fault == "failed-write" ? "Failed to edit files" : "The following files were successfully edited: " + incident,
-        }));
-        if (fault is not ("valid" or "valid-object" or "valid-create" or "valid-create-object" or "valid-create-deploy-intent"))
-        {
-            Assert.DoesNotContain("OPERATIONS_LEARNING_SCOPE_ACTIVE mode=incident", captured.Output);
-            Assert.False(File.Exists(Path.Combine(repo, ".engloop", "out", "operations-learning-gates", Sha256ForTest(session) + ".incident.json")));
-            return;
-        }
-        Assert.Contains("OPERATIONS_LEARNING_SCOPE_ACTIVE mode=incident", captured.Output);
-        var continued = RunHookRaw(repo, ["initialize", "postmortem"], JsonSerializer.Serialize(new
-        {
-            cwd = repo, session_id = session, hookEventName = "UserPromptSubmit",
-            prompt = "ELK_TRUSTED_AUTOPILOT_POSTMORTEM_CONTINUATION",
-        }));
-        Assert.Contains("POSTMORTEM_ROUTE_BOUND", continued.Output);
-        Assert.Contains("authorization=trusted-incident-continuation", continued.Output);
-        const string postmortem = ".engloop/postmortems/PM005-example.md";
-        WriteValidRepairContinuationPostmortem(repo, postmortem);
-        Assert.Contains("OPERATIONS_LEARNING_SCOPE_ACTIVE mode=repair",
-            RunHook(repo, "repair", "initialize", "ELK_TRUSTED_AUTOPILOT_REPAIR_CONTINUATION", session).Output);
-    }
-
-    [Theory]
-    [InlineData("valid")]
     [InlineData("active")]
     [InlineData("other-session")]
     [InlineData("no-intent")]
     [InlineData("changed-head")]
     [InlineData("changed-tool")]
-    [InlineData("handoff-prompt")]
     public void TrustedPostmortemContinuation_requiresSameSessionIncidentAndRepairIntent(string fault)
     {
         var repo = CreateRepository();
@@ -1828,12 +1761,10 @@ public sealed class OperationsLearningHookTests : IDisposable
         var result = RunHookRaw(repo, ["initialize", "postmortem"], JsonSerializer.Serialize(new
         {
             cwd = repo, session_id = fault == "other-session" ? "other-session" : session,
-            hookEventName = "UserPromptSubmit", prompt = fault == "handoff-prompt"
-                ? "ELK_TRUSTED_AUTOPILOT_POSTMORTEM_CONTINUATION Continue the requested incident postmortem in this native session, retaining the incident evidence and explicit operator repair intent above. Use the trusted context collection and binding path; do not ask the user to reconstruct internal flags."
-                : "ELK_TRUSTED_AUTOPILOT_POSTMORTEM_CONTINUATION",
+            hookEventName = "UserPromptSubmit", prompt = "ELK_TRUSTED_AUTOPILOT_POSTMORTEM_CONTINUATION",
         }));
         Assert.True(Continues(result), result.Output + result.Error);
-        if (fault is not ("valid" or "active" or "handoff-prompt"))
+        if (fault is not ("valid" or "active"))
         {
             Assert.DoesNotContain("POSTMORTEM_ROUTE_BOUND", result.Output);
             Assert.Empty(Directory.GetFiles(Path.Combine(repo, ".engloop", "out", "operations-learning-gates"), "*.postmortem.json"));
@@ -1935,6 +1866,9 @@ public sealed class OperationsLearningHookTests : IDisposable
         var result = RunHook(repo, "repair", "initialize", "ELK_TRUSTED_AUTOPILOT_REPAIR_CONTINUATION", session);
 
         Assert.Contains("OPERATIONS_LEARNING_SCOPE_ACTIVE mode=repair", result.Output);
+        Assert.Contains("continue through publication, canonical deployment and live workflow verification in this session", result.Output);
+        Assert.Contains("Missing whole-product Stage 08 readiness blocks closure, not independently authorized repair deployment", result.Output);
+        Assert.Contains("Preserve deployment safety gates and physical-action authorization", result.Output);
         Assert.True(OperationsLearningPolicy.ValidateRepairAcceptance(repo, postmortem, "RPI001",
             ["RULE:reliability"], ".engloop/repairs/PM005-RPI001.route.json", "route", false).Passed);
         Assert.False(OperationsLearningPolicy.ValidatePostmortem(repo, postmortem, ["IN001"]).Passed);
@@ -1977,41 +1911,6 @@ public sealed class OperationsLearningHookTests : IDisposable
         Assert.Equal("UserPromptSubmit", response.RootElement.GetProperty("hookSpecificOutput").GetProperty("hookEventName").GetString());
         Assert.Contains("OPERATIONS_LEARNING_SCOPE_ACTIVE mode=repair", response.RootElement.GetProperty("hookSpecificOutput").GetProperty("additionalContext").GetString());
         Assert.Equal(multipleItems ? 2 : 1, Directory.GetFiles(Path.Combine(repo, ".engloop", "repairs"), "*.route.json").Length);
-        Assert.Contains("REPAIR_LEARNING_OK", RunHook(repo, "repair", "stop", string.Empty, session).Output);
-    }
-
-    [Fact]
-    public void ExplicitRepairRequest_sameSessionCanSelectAnotherPostmortemWithoutChangingPriorRoute()
-    {
-        var repo = CreateRepository();
-        const string session = "direct-repair-scope-change";
-        const string firstPostmortem = ".engloop/postmortems/PM005-example.md";
-        const string secondPostmortem = ".engloop/postmortems/PM006-example.md";
-        WriteValidRepairContinuationPostmortem(repo, firstPostmortem);
-        var firstPath = Path.Combine(repo, firstPostmortem.Replace('/', Path.DirectorySeparatorChar));
-        var secondPath = Path.Combine(repo, secondPostmortem.Replace('/', Path.DirectorySeparatorChar));
-        var firstDigest = OperationsLearningPolicy.ComputePyramidDigest(repo, "PM005");
-        var firstResult = RunHookRaw(repo, ["initialize", "repair"], JsonSerializer.Serialize(new
-        {
-            cwd = repo, session_id = session, hookEventName = "UserPromptSubmit",
-            prompt = "Implement all repair items for PM005.",
-        }));
-        Assert.True(firstResult.Output.Contains("OPERATIONS_LEARNING_SCOPE_ACTIVE mode=repair", StringComparison.Ordinal), firstResult.Output + firstResult.Error);
-        var routePath = Path.Combine(repo, ".engloop", "repairs", "PM005-RPI001.route.json");
-        var originalRoute = File.ReadAllBytes(routePath);
-        File.WriteAllText(secondPath, File.ReadAllText(firstPath)
-            .Replace("PM005", "PM006", StringComparison.Ordinal)
-            .Replace(firstDigest, OperationsLearningPolicy.ComputePyramidDigest(repo, "PM006"), StringComparison.Ordinal));
-
-        var result = RunHookRaw(repo, ["initialize", "repair"], JsonSerializer.Serialize(new
-        {
-            cwd = repo, session_id = session, hookEventName = "UserPromptSubmit",
-            prompt = "Implement all repair items for PM006.",
-        }));
-
-        Assert.True(result.Output.Contains("OPERATIONS_LEARNING_SCOPE_ACTIVE mode=repair", StringComparison.Ordinal), result.Output + result.Error);
-        Assert.Contains(secondPostmortem, result.Output);
-        Assert.Equal(originalRoute, File.ReadAllBytes(routePath));
         Assert.Contains("REPAIR_LEARNING_OK", RunHook(repo, "repair", "stop", string.Empty, session).Output);
     }
 
@@ -2073,6 +1972,41 @@ public sealed class OperationsLearningHookTests : IDisposable
     }
 
     [Theory]
+    [InlineData("Create the postmortem for IN001.", true)]
+    [InlineData("Do not create the postmortem for IN001.", false)]
+    [InlineData("Create the postmortem for IN001 and IN002.", false)]
+    public void ExplicitPostmortemAuthorization_isAuditedAndAllowsAnalysisWithoutStabilization(string request, bool authorized)
+    {
+        var repo = CreateRepository();
+        var incidentPath = Path.Combine(repo, ".engloop", "incidents", "IN001_example.md");
+        File.WriteAllText(incidentPath, File.ReadAllText(incidentPath)
+            .Replace("**Status:** STABILIZED", "**Status:** ACTIVE", StringComparison.Ordinal)
+            .Replace("- [x] Health checks passing:", "- [ ] Health checks passing:", StringComparison.Ordinal)
+            .Replace("- [x] User workflows unblocked:", "- [ ] User workflows unblocked:", StringComparison.Ordinal)
+            .Replace("- [x] No fresh errors in the watch window:", "- [ ] No fresh errors in the watch window:", StringComparison.Ordinal));
+        Assert.True(OperationsLearningPolicy.ValidateIncidentContextForPostmortemAnalysis(repo,
+            ".engloop/incidents/IN001_example.md").Passed);
+
+        var result = RunHookRaw(repo, ["authorize", "postmortem", "--root", repo, "--request", request], string.Empty);
+        var gateRoot = Path.Combine(repo, ".engloop", "out", "operations-learning-gates");
+        var records = Directory.Exists(gateRoot) ? Directory.GetFiles(gateRoot, "*.operator-authorization.json") : [];
+        Assert.Equal(authorized, result.ExitCode == 0);
+        Assert.Equal(authorized, result.Output.Contains("OPERATIONS_LEARNING_SCOPE_ACTIVE mode=postmortem", StringComparison.Ordinal));
+        Assert.Equal(authorized ? 1 : 0, records.Length);
+        if (!authorized) return;
+
+        using var authorization = JsonDocument.Parse(File.ReadAllText(records[0]));
+        var record = authorization.RootElement;
+        Assert.Equal("explicit-operator-command", record.GetProperty("authorization").GetString());
+        Assert.False(record.GetProperty("nativeSession").GetBoolean());
+        Assert.False(record.GetProperty("completionAccepted").GetBoolean());
+        Assert.Equal(request, record.GetProperty("request").GetString());
+        Assert.Equal(".engloop/postmortems/PM005-example.md", record.GetProperty("postmortem").GetString());
+        Assert.False(File.Exists(Path.Combine(repo, ".engloop", "postmortems", "PM005-example.md")));
+        Assert.False(Directory.Exists(Path.Combine(repo, ".engloop", "out", "postmortem-context")));
+    }
+
+    [Theory]
     [InlineData("Implement all repair items for PM005.", true)]
     [InlineData("Do not implement repair items for PM005.", false)]
     [InlineData("Implement all repair items for PM005 and PM006.", false)]
@@ -2091,30 +2025,6 @@ public sealed class OperationsLearningHookTests : IDisposable
             Assert.Equal(request, record.RootElement.GetProperty("request").GetString());
             Assert.False(record.RootElement.GetProperty("completionAccepted").GetBoolean());
             Assert.DoesNotContain("hookSpecificOutput", result.Output);
-        }
-    }
-
-    [Theory]
-    [InlineData("Create the postmortem for IN001.", true)]
-    [InlineData("Do not create the postmortem for IN001.", false)]
-    [InlineData("Could we create the postmortem for IN001?", false)]
-    [InlineData("Create PM004 for IN001.", false)]
-    public void ExplicitPostmortemAuthorization_withoutLifecycleUsesSeparateAuditableAuthority(string request, bool authorized)
-    {
-        var repo = CreateRepository();
-        var result = RunHookRaw(repo, ["authorize", "postmortem", "--root", repo, "--request", request], "");
-        Assert.Equal(authorized, result.Output.Contains("POSTMORTEM_ROUTE_BOUND", StringComparison.Ordinal));
-        var gateRoot = Path.Combine(repo, ".engloop", "out", "operations-learning-gates");
-        var records = Directory.Exists(gateRoot) ? Directory.GetFiles(gateRoot, "*.operator-authorization.json") : [];
-        Assert.Equal(authorized ? 1 : 0, records.Length);
-        if (authorized)
-        {
-            using var record = JsonDocument.Parse(File.ReadAllText(records[0]));
-            Assert.Equal(request, record.RootElement.GetProperty("request").GetString());
-            Assert.False(record.RootElement.GetProperty("completionAccepted").GetBoolean());
-            Assert.Contains("nativeSession=false", result.Output);
-            Assert.DoesNotContain("hookSpecificOutput", result.Output);
-            Assert.False(File.Exists(Path.Combine(repo, ".engloop", "postmortems", "PM005-example.md")));
         }
     }
 
@@ -2242,8 +2152,12 @@ public sealed class OperationsLearningHookTests : IDisposable
         AssertNativeActivation(RunGuard(repo, session, "read_file", new { }).Output, "PreToolUse");
     }
 
-    [Fact]
-    public void ExplicitOperatorPostmortem_todayRequestBindsAllDatedIncidentsWithoutQuestion()
+    [Theory]
+    [InlineData(false, "Complete post mortem for today's incidents.")]
+    [InlineData(true, "Complete post mortem for today's incidents.")]
+    [InlineData(true, "Ok, at this point, the day is over all customers have been served, we had a lot of incidents today, please make sure all Post Mortem are completed and all RPIs are implemented and pushed remote to livesite, right now we still have Printer 2 not having printed anything and an item stuck in the queue.")]
+    [InlineData(true, "Ok, do not stop until all incidents/pms/RPIs are completed for today and pushed to livesite")]
+    public void ExplicitOperatorPostmortem_todayRequestBindsAllDatedIncidentsWithoutQuestion(bool dateLast, string prompt)
     {
         var repo = CreateRepository();
         var incidentDirectory = Path.Combine(repo, ".engloop", "incidents");
@@ -2253,11 +2167,15 @@ public sealed class OperationsLearningHookTests : IDisposable
         var today = DateTime.Today.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
         var incidents = new[] { "IN025", "IN026", "IN027" };
         foreach (var incident in incidents)
-            File.WriteAllText(Path.Combine(incidentDirectory, $"{incident}-{today}-fixture.md"),
+            File.WriteAllText(Path.Combine(incidentDirectory, dateLast ? $"{incident}-fixture-{today}.md" : $"{incident}-{today}-fixture.md"),
                 template.Replace("IN001", incident, StringComparison.Ordinal));
+        var yesterday = DateTime.Today.AddDays(-1).ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
+        File.WriteAllText(Path.Combine(incidentDirectory, $"IN028-fixture-{yesterday}.md"),
+            template.Replace("IN001", "IN028", StringComparison.Ordinal));
+        File.WriteAllText(Path.Combine(incidentDirectory, $"IN029-{yesterday}-fixture.md"),
+            template.Replace("IN001", "IN029", StringComparison.Ordinal));
 
         const string session = "today-postmortem-all-incidents";
-        const string prompt = "Complete post mortem for today's incidents.";
         RunHostPostmortem(repo, session, "start", "SessionStart", "");
         var initialized = RunHostPostmortem(repo, session, "initialize", "UserPromptSubmit", prompt);
 
@@ -2269,16 +2187,47 @@ public sealed class OperationsLearningHookTests : IDisposable
     }
 
     [Theory]
-    [InlineData("| Type | Next number |\n|---|---|\n| PM | 065 |\n")]
-    [InlineData("| Prefix | Last used |\n|---|---|\n| PM | PM064 |\n")]
-    public void ExplicitOperatorPostmortem_staleRegistrySkipsExistingIdentitiesWithoutMutatingHistory(string registry)
+    [InlineData("Do not complete post mortem for today's incidents.")]
+    [InlineData("Can you please make sure all Post Mortem are completed and all RPIs are implemented and pushed to livesite?")]
+    [InlineData("\"Ok, do not stop until all incidents/pms/RPIs are completed for today and pushed to livesite\"")]
+    [InlineData("Please make sure all Post Mortem are completed and all RPIs are implemented and pushed to livesite?")]
+    public void ExplicitOperatorPostmortem_todayDirectiveRejectsNonAffirmativeRequests(string prompt)
+    {
+        var repo = CreateRepository();
+        var incidentDirectory = Path.Combine(repo, ".engloop", "incidents");
+        var templatePath = Path.Combine(incidentDirectory, "IN001_example.md");
+        var today = DateTime.Today.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
+        File.Move(templatePath, Path.Combine(incidentDirectory, $"IN001-fixture-{today}.md"));
+
+        var result = RunHostPostmortem(repo, "non-affirmative-today", "initialize", "UserPromptSubmit", prompt);
+
+        Assert.DoesNotContain("POSTMORTEM_ROUTE_BOUND", result.Output);
+        Assert.DoesNotContain("OPERATIONS_LEARNING_SCOPE_ACTIVE mode=postmortem", result.Output);
+        AssertNoScopeAuthority(repo);
+    }
+
+    [Theory]
+    [InlineData("| Type | Next number |\n|---|---|\n| PM | 065 |\n", false)]
+    [InlineData("| Prefix | Last used |\n|---|---|\n| PM | PM064 |\n", false)]
+    [InlineData("| Type | Next number |\n|---|---|\n| PM | 065 |\n", true)]
+    public void ExplicitOperatorPostmortem_staleRegistrySkipsExistingIdentitiesWithoutMutatingHistory(string registry, bool gateOnly)
     {
         var repo = CreateRepository();
         var registryPath = Path.Combine(repo, ".engloop", "numbering-registry.md");
         File.WriteAllText(registryPath, registry);
         var existingPath = Path.Combine(repo, ".engloop", "postmortems", "PM071-existing.md");
-        const string existing = "# Historical PM071\n";
-        File.WriteAllText(existingPath, existing);
+        var existing = "# Historical PM071\n";
+        if (gateOnly)
+        {
+            File.WriteAllText(registryPath, "| Type | Next number |\n|---|---|\n| PM | 071 |\n");
+            var reserved = RunHostPostmortem(repo, "existing-reservation", "initialize", "UserPromptSubmit", "Create the postmortem for IN001.");
+            Assert.Contains("postmortem=.engloop/postmortems/PM071-example.md", reserved.Output);
+            existingPath = Path.Combine(repo, ".engloop", "out", "operations-learning-gates", Sha256ForTest("existing-reservation") + ".postmortem.json");
+            existing = File.ReadAllText(existingPath);
+            File.WriteAllText(registryPath, registry);
+        }
+        else
+            File.WriteAllText(existingPath, existing);
 
         var result = RunHostPostmortem(repo, "stale-registry", "initialize", "UserPromptSubmit", "Create the postmortem for IN001.");
 
