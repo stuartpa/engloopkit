@@ -312,7 +312,11 @@ public static class OperationsLearningPolicy
             using var json = JsonDocument.Parse(File.ReadAllText(fullAcceptance));
             var element = json.RootElement;
             ValidateAcceptanceCommon(element, phase, pmResult.Contract, repair, expectedRules, failures);
-            if (phase == "route") ValidateRouteRecord(element, relativeAcceptance, repair, failures);
+            if (phase == "route")
+            {
+                ValidateRouteRecord(element, relativeAcceptance, repair, failures);
+                ValidateRouteSupersession(root, element, relativeAcceptance, pmResult.Contract, repair, expectedRules, failures);
+            }
             else ValidateCloseRecord(root, element, relativeAcceptance, pmResult.Contract, repair, expectedRules, currentReadinessPass, failures);
         }
         catch (Exception ex) { failures.Add("repair-acceptance-invalid:" + ex.Message); }
@@ -979,6 +983,35 @@ public static class OperationsLearningPolicy
         RequireJsonString(element, "executableGateDigest", repair.ExecutableGateDigest, failures);
     }
 
+    private static void ValidateRouteSupersession(string root, JsonElement element, string relativePath,
+        PostmortemLearningContract pm, RepairLearningContract repair, IReadOnlyList<string> expectedRules, List<string> failures)
+    {
+        var replacementPath = $".engloop/repairs/{pm.PostmortemId}-{repair.RpiId}.{pm.Sha256}.route.json";
+        if (!element.TryGetProperty("supersedesRoutePath", out _) && !element.TryGetProperty("supersedesRouteSha256", out _))
+        {
+            RecordFailure(failures, relativePath == replacementPath, "repair-route-supersession-ancestry-missing");
+            return;
+        }
+        var originalPath = $".engloop/repairs/{pm.PostmortemId}-{repair.RpiId}.route.json";
+        RequireJsonString(element, "supersedesRoutePath", originalPath, failures);
+        RecordFailure(failures, relativePath != replacementPath,
+            "repair-route-supersession-filename-invalid");
+        var (_, originalFullPath) = ResolveGovernedPath(root, originalPath, ".engloop/repairs/", true);
+        RequireJsonString(element, "supersedesRouteSha256", Sha256(originalFullPath), failures);
+        using var original = JsonDocument.Parse(File.ReadAllText(originalFullPath));
+        var originalFailures = new List<string>();
+        RecordFailure(failures, !Regex.IsMatch(ReadJsonString(original.RootElement, "postmortemSha256"), "^[a-f0-9]{64}$")
+            || !Regex.IsMatch(ReadJsonString(original.RootElement, "pyramidDigest"), "^[a-f0-9]{64}$"),
+            "repair-route-supersession-original-hash-invalid");
+        ValidateAcceptanceCommon(original.RootElement, "route", pm, repair, expectedRules, originalFailures);
+        ValidateRouteRecord(original.RootElement, originalPath, repair, originalFailures);
+        RecordFailure(failures, original.RootElement.TryGetProperty("supersedesRoutePath", out _)
+            || original.RootElement.TryGetProperty("supersedesRouteSha256", out _), "repair-route-supersession-original-invalid");
+        foreach (var failure in originalFailures.Where(failure => failure is not
+                     ("acceptance-field-mismatch:postmortemSha256" or "acceptance-field-mismatch:pyramidDigest")))
+            failures.Add("repair-route-supersession-original:" + failure);
+    }
+
     private static void ValidateCloseRecord(string root, JsonElement element, string closePath, PostmortemLearningContract pm, RepairLearningContract repair, IReadOnlyList<string> expectedRules, bool currentReadinessPass, List<string> failures)
     {
         RequireJsonString(element, "status", "CLOSED", failures);
@@ -1002,6 +1035,7 @@ public static class OperationsLearningPolicy
             var element = json.RootElement;
             ValidateAcceptanceCommon(element, "route", pm, repair, expectedRules, failures);
             ValidateRouteRecord(element, routePath, repair, failures);
+            ValidateRouteSupersession(root, element, routePath, pm, repair, expectedRules, failures);
         }
         catch (Exception ex) { failures.Add("route-reference-invalid:" + ex.Message); }
     }

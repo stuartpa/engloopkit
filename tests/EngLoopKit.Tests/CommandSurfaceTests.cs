@@ -120,18 +120,21 @@ public sealed class CommandSurfaceTests
         var incident = File.ReadAllText(Path.Combine(CommandsDir, "speckit.engloop.20-incident.md"));
         var postmortem = File.ReadAllText(Path.Combine(CommandsDir, "speckit.engloop.21-postmortem.md"));
         var repair = File.ReadAllText(Path.Combine(CommandsDir, "speckit.engloop.22-repair.md"));
-        foreach (var command in new[] { incident, postmortem, repair })
-        {
-            Assert.Contains("## Missing Native Hooks", command, StringComparison.Ordinal);
-            Assert.Contains("audited operator-command", command, StringComparison.Ordinal);
-        }
+        Assert.Contains("## Missing Native Hooks", incident, StringComparison.Ordinal);
+        Assert.Contains("audited operator-command", incident, StringComparison.Ordinal);
         Assert.Contains("Persist the new incident evidence before handing off", incident, StringComparison.Ordinal);
         Assert.Contains("`create_file`", incident, StringComparison.Ordinal);
-        Assert.Contains("When a native hook actually emits", postmortem, StringComparison.Ordinal);
-        Assert.DoesNotContain("whether or not a hook emits", postmortem, StringComparison.Ordinal);
-        Assert.Contains("nativeSession=false", postmortem, StringComparison.Ordinal);
-        Assert.Contains("nativeSession=false", repair, StringComparison.Ordinal);
-        Assert.Contains("never borrow a historical route", repair, StringComparison.Ordinal);
+        var postmortemContract = System.Text.RegularExpressions.Regex.Replace(postmortem, @"\s+", " ");
+        Assert.Contains("When no explicit route was bound and the prompt lacks internal bindings, whether or not a hook emits", postmortemContract, StringComparison.Ordinal);
+        Assert.Contains("For this active Stage 21 collector's protected operations, use `read`, `search`, and `vscode_askQuestions`", postmortemContract, StringComparison.Ordinal);
+        Assert.Contains("Do not infer that this definition is the active agent merely because it was read.", postmortemContract, StringComparison.Ordinal);
+        Assert.Contains("Separately explicit user authorization to maintain ELK in its own repository does not require downstream repair-source scope.", postmortemContract, StringComparison.Ordinal);
+        Assert.Contains("is not an exception to an active hook denial.", postmortemContract, StringComparison.Ordinal);
+        var repairContract = System.Text.RegularExpressions.Regex.Replace(repair, @"\s+", " ");
+        Assert.Contains("Accepted repair routing/closure requires the `OPERATIONS_LEARNING_GUARD_ACTIVE mode=repair` and `OPERATIONS_LEARNING_SCOPE_ACTIVE mode=repair` hook markers.", repairContract, StringComparison.Ordinal);
+        Assert.Contains("bind explicit inputs matching the selected PM's `RPIxxx learning contract` exactly", repairContract, StringComparison.Ordinal);
+        Assert.Contains("do not invent rule IDs, acceptance paths, or PASS evidence.", repairContract, StringComparison.Ordinal);
+        Assert.Contains("Stage 08 gates readiness and formal closure, not independently authorized repair deployment.", repairContract, StringComparison.Ordinal);
     }
 
     [Fact]
