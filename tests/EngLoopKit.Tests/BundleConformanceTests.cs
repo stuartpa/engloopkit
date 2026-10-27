@@ -244,7 +244,8 @@ public sealed class BundleConformanceTests
 
         var incident = File.ReadAllText(Path.Combine(ExtensionRoot, "commands", "speckit.engloop.20-incident.md"));
         var incidentContract = Regex.Replace(incident, @"\s+", " ");
-        Assert.Contains("--incidents <INxxx,...> --postmortem", incident, StringComparison.Ordinal);
+        Assert.Contains("--incident <.engloop/incidents/INxxx_title.md>", incident, StringComparison.Ordinal);
+        Assert.Contains("Do not synthesize internal flags", incidentContract, StringComparison.Ordinal);
         Assert.Contains("tools: [read, search, edit, execute]", incident, StringComparison.Ordinal);
         Assert.Contains("agents: []", incident, StringComparison.Ordinal);
         Assert.Contains("existing user-visible Stage 21 handoff", incidentContract, StringComparison.OrdinalIgnoreCase);
