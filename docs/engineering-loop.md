@@ -117,6 +117,17 @@ Operations is not created merely because a delivery lane completed.
    carried into immutable route acceptance. A separate close record requires the versioned
    tool's hashed process receipt for that gate, source, immutable release, exact target
    verification, and current readiness.
+   If only the PM hash or derived pyramid digest changes, trusted continuation may
+   create `<PM>-<RPI>.<current-PM-sha256>.route.json`. It never overwrites the original
+   route: `supersedesRoutePath` and `supersedesRouteSha256` bind its retained bytes.
+   Every other bound field, including rules, direction, executable gate and historical
+   SEK contract, must match. Independent route and close validation recheck that
+   ancestry; an all-items gate validates each selected replacement. Changed repair
+   semantics or malformed history require a new accepted contract, not supersession.
+   This implements the evidence-method distinction in
+   [verification follows artifact class](../.engloop/learnings/cards/verification-follows-artifact-class.md)
+   ([PM002/LEARN001-003](../.engloop/postmortems/PM002_gate-verification-method-by-class.md#learnings));
+   it does not waive recurrence, release, live acceptance or readiness requirements.
 4. **23 Happy Minute** needs only the user's description of what worked wonderfully.
    It creates one gratitude-first `HAPPY<NNN>-<description>.md`, captures readily
    available live/runtime and explicitly supplied repository context, labels unknowns
