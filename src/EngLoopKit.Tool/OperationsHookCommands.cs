@@ -138,7 +138,6 @@ public static class OperationsHookCommands
             Ensure(mode is "incident" or "postmortem" or "repair", "operations-hook-mode-invalid");
             Ensure(action is "start" or "subagent-start" or "initialize" or "guard" or "post-tool" or "stop" or "subagent-stop", "operations-hook-action-invalid");
             Ensure(action != "guard" || mode == "postmortem", "operations-hook-action-mode-invalid");
-            Ensure(action != "post-tool" || mode is "incident" or "postmortem", "operations-hook-action-mode-invalid");
             validDispatch = true;
             string? payload = null;
             JsonDocument? parsedInput = null;
@@ -392,7 +391,7 @@ public static class OperationsHookCommands
             CaptureRepairIntent(root, sessionHash, prompt);
             var repairIntent = ReadRepairIntent(root, sessionHash)
                 ?? throw new InvalidOperationException("repair-continuation-intent-missing");
-            return BindRequestedRepairs(root, sessionHash, gatePath, repairPostmortem, repairIntent, explicitScopeSelection: true);
+            return BindRequestedRepairs(root, sessionHash, gatePath, repairPostmortem, repairIntent);
         }
         if (mode is "incident" or "postmortem") CaptureRepairIntent(root, sessionHash, prompt);
         if (mode == "repair" && prompt.Contains(RepairContinuationMarker, StringComparison.Ordinal))
@@ -515,8 +514,11 @@ public static class OperationsHookCommands
 
     private static int PostTool(string root, string mode, string sessionHash, JsonElement input)
     {
-        if (mode == "incident") return CaptureWrittenIncident(root, sessionHash, input);
-        Ensure(mode == "postmortem", "operations-hook-post-tool-mode-invalid");
+        if (mode != "postmortem")
+        {
+            WriteQuietResult();
+            return 0;
+        }
         if (TryRestorePostmortemActivation(root, sessionHash, input)) return 0;
         if (ReadString(input, "tool_name", "toolName") != "vscode_askQuestions")
         {
@@ -581,55 +583,6 @@ public static class OperationsHookCommands
             WriteBindingFailure(root, sessionHash, proposal.Incidents, proposal.Postmortem, ex, correlationId);
             WritePostToolContext($"POSTMORTEM_ROUTE_BIND_FAILED completionAccepted=false correlation={correlationId} diagnostic={Bound(IncidentDiagnosticCode(ex))}: {Bound(ex.Message)}. Preserve the confirmed request; continue with the supported read/search/question workflow and retry internal binding after correcting only the reported prerequisite. Do not ask the operator to repeat an already delivered confirmation or construct binder tokens.");
         }
-        return 0;
-    }
-
-    private static int CaptureWrittenIncident(string root, string sessionHash, JsonElement input)
-    {
-        var toolName = ReadString(input, "tool_name", "toolName");
-        if (ReadString(input, "hookEventName", "hook_event_name") != "PostToolUse"
-            || toolName is not ("apply_patch" or "create_file")
-            || !TryReadToolElement(input, "tool_input", "toolInput", out var toolInput)
-            || !(input.TryGetProperty("tool_response", out var response) || input.TryGetProperty("toolResponse", out response))
-            || response.ValueKind is not (JsonValueKind.String or JsonValueKind.Object)
-            || response.ValueKind == JsonValueKind.Object
-                && (response.TryGetProperty("isError", out var isError) && isError.ValueKind == JsonValueKind.True
-                    || response.TryGetProperty("error", out var error) && error.ValueKind is not JsonValueKind.Null and not JsonValueKind.Undefined)
-            || !(response.ValueKind == JsonValueKind.String ? response.GetString()! : response.GetRawText())
-                .Contains("successfully edited", StringComparison.OrdinalIgnoreCase)
-            || ReadRepairIntent(root, sessionHash) is null)
-        {
-            WriteResult(true);
-            return 0;
-        }
-        var patch = ReadString(toolInput, "input", "patch", "text");
-        var writtenPaths = toolName == "create_file"
-            ? new[] { ReadString(toolInput, "filePath", "file_path", "path") }
-            : Regex.Matches(patch, @"(?m)^\*\*\* (?:Add|Update) File: (?<path>.+?)\s*$")
-                .Select(match => match.Groups["path"].Value.Trim()).ToArray();
-        var paths = writtenPaths.Where(path => !string.IsNullOrWhiteSpace(path))
-            .Select(path => Path.GetRelativePath(root, Path.GetFullPath(path, root)).Replace('\\', '/'))
-            .Where(path => Regex.IsMatch(path, @"^\.engloop/incidents/IN\d{3}[-_][A-Za-z0-9._-]+\.md$", RegexOptions.CultureInvariant))
-            .Distinct(StringComparer.Ordinal).ToArray();
-        if (paths.Length != 1)
-        {
-            WriteResult(true);
-            return 0;
-        }
-        var incident = paths[0];
-        var validation = OperationsLearningPolicy.ValidateIncidentContextForPostmortemAnalysis(root, incident);
-        Ensure(validation.Passed, "incident-continuation-context-invalid:" + string.Join(',', validation.Failures));
-        var gatePath = GatePath(root, sessionHash, "incident");
-        if (File.Exists(gatePath))
-        {
-            var gate = ReadGate(gatePath);
-            Ensure(gate.Incident == incident && gate.Head == OperationsLearningPolicy.GitHead(root)
-                && gate.SessionHash == sessionHash && gate.ArgumentsHash == HashArguments(gate),
-                "incident-continuation-existing-gate-mismatch");
-            ValidateToolIdentity(root, gate);
-        }
-        else WriteGate(root, "incident", sessionHash, gatePath, NewArguments() with { Incident = incident });
-        WritePostToolContext($"OPERATIONS_LEARNING_SCOPE_ACTIVE mode=incident gate={gatePath} incident={incident} completionAccepted=false");
         return 0;
     }
 
@@ -700,6 +653,7 @@ public static class OperationsHookCommands
         ValidateCollection(root, collection, allowToolIdentityUpgrade);
         Ensure(collectionRelative == CollectionRelativePath(collection.SessionHash), "postmortem-route-collection-path-mismatch");
         Ensure(string.Equals(token, collection.Token, StringComparison.Ordinal), "postmortem-route-token-mismatch");
+        Ensure(!File.Exists(GatePath(root, collection.SessionHash, "postmortem")), "postmortem-route-gate-already-exists");
         ValidatePostmortemRouteScope(root, incidents, postmortem);
         var confirmationPath = Path.Combine(root, confirmationRelative.Replace('/', Path.DirectorySeparatorChar));
         Ensure(confirmationRelative == ConfirmationRelativePath(collection.SessionHash), "postmortem-route-confirmation-path-mismatch");
@@ -714,7 +668,7 @@ public static class OperationsHookCommands
         return bound;
     }
 
-    private static void ValidatePostmortemRouteScope(string root, string[] incidents, string postmortem)
+    private static void ValidatePostmortemRouteScope(string root, string[] incidents, string postmortem, string? validatedReservation = null)
     {
         foreach (var incident in incidents)
         {
@@ -724,7 +678,8 @@ public static class OperationsHookCommands
         }
         var nextPm = NextRegistryId(root, "PM");
         var proposedId = Regex.Match(Path.GetFileName(postmortem), @"^PM\d{3}", RegexOptions.CultureInvariant).Value;
-        Ensure(proposedId == nextPm, $"postmortem-route-next-id-mismatch:expected={nextPm}:actual={proposedId}");
+        Ensure(proposedId == nextPm || validatedReservation == postmortem,
+            $"postmortem-route-next-id-mismatch:expected={nextPm}:actual={proposedId}");
         Ensure(Regex.IsMatch(Path.GetFileName(postmortem), @"^PM\d{3}[_-][A-Za-z0-9][A-Za-z0-9._-]*\.md$", RegexOptions.CultureInvariant), "postmortem-route-filename-invalid");
         RequireCreateNewPostmortem(root, postmortem);
     }
@@ -838,6 +793,12 @@ public static class OperationsHookCommands
     private static bool IsAffirmativeTodayPostmortem(string prompt)
         => Regex.IsMatch(prompt,
             @"\A\s*(?:(?:please|go ahead and)\s+)?(?:complete|create|start|continue|write)\s+(?:(?:the|a)\s+)?post[ -]?mortem\s+for\s+(?:all\s+of\s+)?today(?:'s|\u2019s)\s+incidents[.!]?\s*\z",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+        || Regex.IsMatch(prompt,
+            @"\A\s*(?:ok,?\s+)?do\s+not\s+stop\s+until\s+all\s+incidents/pms/RPIs\s+are\s+completed\s+for\s+today\s+and\s+pushed\s+to\s+livesite[.!]?\s*\z",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+        || Regex.IsMatch(prompt,
+            @"\A\s*(?:ok,?\s+)?(?:at\s+this\s+point,\s*)?(?:the\s+day\s+is\s+over\s+all\s+customers\s+have\s+been\s+served,\s*)?(?:we\s+had\s+a\s+lot\s+of\s+incidents\s+today,\s*)?please\s+make\s+sure\s+all\s+post[ -]?mortems?\s+are\s+completed\s+and\s+all\s+RPIs\s+are\s+implemented\s+and\s+pushed\s+(?:remote\s+)?to\s+livesite(?:,\s*right\s+now\b[^?""\r\n]*)?[.!]?\s*\z",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static string[] IncidentIdsForDate(string root, string incidentDate)
@@ -846,7 +807,7 @@ public static class OperationsHookCommands
         var incidentsPath = Path.Combine(root, ".engloop", "incidents");
         if (!Directory.Exists(incidentsPath)) return [];
         var incidents = Directory.GetFiles(incidentsPath, "IN*.md")
-            .Select(path => Regex.Match(Path.GetFileName(path), @"^IN(?<id>\d{3})[-_](?<date>\d{8})[-_].+\.md$", RegexOptions.CultureInvariant))
+            .Select(path => Regex.Match(Path.GetFileName(path), @"^IN(?<id>\d{3})[-_](?:(?<date>\d{8})[-_].+|.+[-_](?<date>\d{8}))\.md$", RegexOptions.CultureInvariant))
             .Where(match => match.Success && match.Groups["date"].Value == incidentDate)
             .Select(match => "IN" + match.Groups["id"].Value)
             .Distinct(StringComparer.Ordinal)
@@ -897,7 +858,7 @@ public static class OperationsHookCommands
         foreach (var incident in incidents)
         {
             var match = Regex.Match(Path.GetFileName(UniqueIncidentPath(root, incident)),
-                @"^IN\d{3}[-_](?<date>\d{8})[-_].+\.md$", RegexOptions.CultureInvariant);
+                @"^IN\d{3}[-_](?:(?<date>\d{8})[-_].+|.+[-_](?<date>\d{8}))\.md$", RegexOptions.CultureInvariant);
             if (!match.Success) return null;
             dates.Add(match.Groups["date"].Value);
         }
@@ -1095,13 +1056,13 @@ public static class OperationsHookCommands
         var postmortem = PostmortemPath(preserveDatedRoute
             ? oldGate.Postmortem!
             : request.Postmortem ?? DefaultPostmortemPath(root, request.Incidents, request.IncidentDate));
-        ValidatePostmortemRouteScope(root, oldIncidents, postmortem);
+        ValidatePostmortemRouteScope(root, oldIncidents, postmortem, preserveDatedRoute ? oldGate.Postmortem : null);
         var generation = Sha256(Encoding.UTF8.GetBytes(nativeSessionHash + Guid.NewGuid().ToString("N")));
         var preserved = new[] { oldGatePath, oldBindingPath, oldIntentPath, oldHostPath, RepairIntentPath(root, previousSessionHash) }
             .Where(File.Exists).ToDictionary(path => Path.GetRelativePath(root, path).Replace('\\', '/'), FileSha256);
         WriteGate(root, "postmortem-reauthorization-host", generation, PostmortemHostPath(root, generation), NewArguments());
         InitializeExplicitPostmortem(root, generation, GatePath(root, generation, "postmortem"), prompt,
-            input, oldIncidents, postmortem, request.IncidentDate, emitContext: false);
+            input, oldIncidents, postmortem, request.IncidentDate, emitContext: false, reuseValidatedReservation: preserveDatedRoute);
         var record = new PostmortemReauthorizationRecord("1.0", nativeSessionHash, previousSessionHash, generation,
             prompt, Sha256(Encoding.UTF8.GetBytes(prompt)), oldGate.Postmortem!, postmortem, preserved,
             FileSha256(Path.Combine(root, BindingRelativePath(generation).Replace('/', Path.DirectorySeparatorChar))),
@@ -1197,7 +1158,7 @@ public static class OperationsHookCommands
 
     private static int InitializeExplicitPostmortem(string root, string sessionHash, string gatePath,
         string prompt, JsonElement input, string[] incidents, string? requestedPostmortem,
-        string? incidentDate = null, bool emitContext = true)
+        string? incidentDate = null, bool emitContext = true, bool reuseValidatedReservation = false)
     {
         Ensure(incidents.Length > 0, "postmortem-route-incident-not-found");
         Ensure(ReadString(input, "hookEventName", "hook_event_name") == "UserPromptSubmit", "postmortem-route-host-prompt-event-missing");
@@ -1220,7 +1181,7 @@ public static class OperationsHookCommands
             return 0;
         }
         var postmortem = PostmortemPath(requestedPostmortem ?? DefaultPostmortemPath(root, incidents, incidentDate));
-        ValidatePostmortemRouteScope(root, incidents, postmortem);
+        ValidatePostmortemRouteScope(root, incidents, postmortem, reuseValidatedReservation ? postmortem : null);
         CaptureRepairIntent(root, sessionHash, prompt);
         var intentRelative = PostmortemIntentRelativePath(sessionHash);
         var intentPath = Path.Combine(root, intentRelative.Replace('/', Path.DirectorySeparatorChar));
@@ -1491,26 +1452,8 @@ public static class OperationsHookCommands
         var path = RepairIntentPath(root, sessionHash);
         if (File.Exists(path))
         {
-            var previous = JsonSerializer.Deserialize<RepairIntentRecord>(File.ReadAllText(path))
-                ?? throw new InvalidOperationException("repair-continuation-intent-json-invalid");
-            Ensure(previous.SchemaVersion == "1.0" && previous.SessionHash == sessionHash
-                && Regex.IsMatch(previous.Head, "^[a-f0-9]{40}$", RegexOptions.CultureInvariant)
-                && Regex.IsMatch(previous.PromptSha256, "^[a-f0-9]{64}$", RegexOptions.CultureInvariant)
-                && previous.AllRepairs == (previous.Rpis.Length == 0)
-                && previous.Rpis.All(rpi => Regex.IsMatch(rpi, @"^RPI\d{3}$", RegexOptions.CultureInvariant))
-                && previous.Rpis.Distinct(StringComparer.Ordinal).Count() == previous.Rpis.Length
-                && previous.ManifestPath == CurrentToolIdentity(root).ManifestPath
-                && File.Exists(previous.AssemblyPath) && FileSha256(previous.AssemblyPath) == previous.AssemblySha256,
-                "repair-continuation-intent-identity-invalid");
-            var current = CurrentToolIdentity(root);
-            if (previous.Head == OperationsLearningPolicy.GitHead(root)
-                && previous.AssemblyPath == current.AssemblyPath && previous.AssemblySha256 == current.AssemblySha256
-                && previous.ToolVersion == current.ToolVersion && previous.ManifestSha256 == current.ManifestSha256
-                && previous.PromptSha256 == Sha256(Encoding.UTF8.GetBytes(prompt))) return;
-            var historyPath = path + ".history." + FileSha256(path) + ".json";
-            if (!File.Exists(historyPath)) File.Copy(path, historyPath);
-            Ensure(FileSha256(historyPath) == FileSha256(path), "repair-intent-history-changed");
-            File.Delete(path);
+            _ = ReadRepairIntent(root, sessionHash);
+            return;
         }
 
         var identity = CurrentToolIdentity(root);
@@ -1532,7 +1475,7 @@ public static class OperationsHookCommands
     private static bool HasAffirmativeRepairRequest(string prompt)
     {
         var request = Regex.Match(prompt,
-            @"\b(?:(?:implement(?:ed)?|impl|apply|execute|complete)\b(?!\s+(?:not|never))[^\r\n.]{0,120}(?:\brepair\s+items?\b|\bRPI(?:\d{3}|s\b))|deploy\s+(?:(?:a|the)\s+)?fix\b|get\s+(?:(?:all|the)\s+){0,2}(?:repair\s+items?|RPI(?:\d{3}|s\b))\s+deployed\b)",
+            @"\b(?:(?:implement|apply|execute|complete)\b(?!\s+(?:not|never))[^\r\n.]{0,120}(?:\brepair\s+items?\b|\bRPI(?:\d{3}|s\b))|deploy\s+(?:(?:a|the)\s+)?fix\b)",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         if (!request.Success) return false;
         var prefix = prompt[..request.Index];
@@ -1542,8 +1485,6 @@ public static class OperationsHookCommands
         if (Regex.IsMatch(request.Value, @"\b(?:not|never|don't|do\s+not|mustn't|cannot|can't|if|might|whether)\b",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) return false;
         var sentenceStart = Math.Max(prompt.LastIndexOf('.', Math.Max(0, request.Index - 1)), prompt.LastIndexOf('\n', Math.Max(0, request.Index - 1))) + 1;
-        if (request.Value.StartsWith("implemented", StringComparison.OrdinalIgnoreCase)
-            && !Regex.IsMatch(prompt[sentenceStart..request.Index], @"\bplease\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) return false;
         return !Regex.IsMatch(prompt[sentenceStart..request.Index], @"\b(?:not|never|don't|do\s+not|mustn't|cannot|can't|if|might|whether)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
@@ -1841,40 +1782,6 @@ public static class OperationsHookCommands
         return relative;
     }
 
-    private static int AuthorizePostmortem(string[] args)
-    {
-        try
-        {
-            var root = ExactGitRoot(Path.GetFullPath(CliOption(args, "--root")));
-            var request = CliOption(args, "--request");
-            var intent = ReadExplicitPostmortemIntent(request, root)
-                ?? throw new InvalidOperationException("postmortem-route-explicit-request-required");
-            var postmortem = PostmortemPath(intent.Postmortem ?? DefaultPostmortemPath(root, intent.Incidents, intent.IncidentDate));
-            ValidatePostmortemRouteScope(root, intent.Incidents, postmortem);
-            var authorizationId = Guid.NewGuid().ToString("N");
-            var authorizationHash = Sha256(Encoding.UTF8.GetBytes("operator-command:" + authorizationId));
-            var gatePath = GatePath(root, authorizationHash, "postmortem");
-            WriteGate(root, "postmortem", authorizationHash, gatePath, NewArguments(postmortem: postmortem) with { Incidents = intent.Incidents });
-            File.WriteAllText(GatePath(root, authorizationHash, "operator-authorization"), JsonSerializer.Serialize(new
-            {
-                authorization = "explicit-operator-command", authorizationId, request,
-                capturedAtUtc = DateTimeOffset.UtcNow, incidents = intent.Incidents, postmortem,
-                incidentHashes = intent.Incidents.ToDictionary(incident => incident, incident => FileSha256(UniqueIncidentPath(root, incident))),
-                northStarSha256 = FileSha256(Path.Combine(root, "NORTHSTAR.md")),
-                learningsSha256 = FileSha256(Path.Combine(root, "LEARNINGS.md")),
-                registrySha256 = FileSha256(Path.Combine(root, ".engloop", "numbering-registry.md")),
-                gate = gatePath, completionAccepted = false,
-            }));
-            Console.WriteLine($"POSTMORTEM_ROUTE_BOUND OPERATIONS_LEARNING_SCOPE_ACTIVE mode=postmortem authorization=explicit-operator-command gate={gatePath} incidents={string.Join(',', intent.Incidents)} postmortem={postmortem} completionAccepted=false nativeSession=false");
-            return 0;
-        }
-        catch (Exception ex)
-        {
-            Console.Error.WriteLine(ex.Message);
-            return 1;
-        }
-    }
-
     private static int AuthorizeRepair(string[] args)
     {
         try
@@ -1907,8 +1814,81 @@ public static class OperationsHookCommands
         }
     }
 
+    private static int AuthorizePostmortem(string[] args)
+    {
+        string? gatePath = null;
+        string? authorizationPath = null;
+        var gateCreated = false;
+        var authorizationCreated = false;
+        try
+        {
+            var root = ExactGitRoot(Path.GetFullPath(CliOption(args, "--root")));
+            var request = CliOption(args, "--request");
+            var intent = ReadExplicitPostmortemIntent(request, root)
+                ?? throw new InvalidOperationException("postmortem-route-explicit-request-required");
+            var incidents = intent.Incidents;
+            var postmortem = PostmortemPath(intent.Postmortem
+                ?? DefaultPostmortemPath(root, incidents, intent.IncidentDate));
+            ValidatePostmortemRouteScope(root, incidents, postmortem);
+
+            var authorizationId = Guid.NewGuid().ToString("N");
+            var sessionHash = Sha256(Encoding.UTF8.GetBytes("operator-command:" + authorizationId));
+            gatePath = GatePath(root, sessionHash, "postmortem");
+            authorizationPath = GatePath(root, sessionHash, "operator-authorization");
+            Ensure(!File.Exists(gatePath) && !File.Exists(authorizationPath), "postmortem-route-operator-authorization-exists");
+            gateCreated = true;
+            WriteGate(root, "postmortem", sessionHash, gatePath, NewArguments(postmortem: postmortem, incidents: incidents));
+            var gate = ReadGate(gatePath);
+            var gateRelative = Path.GetRelativePath(root, gatePath).Replace('\\', '/');
+            var authorizationRelative = Path.GetRelativePath(root, authorizationPath).Replace('\\', '/');
+            var incidentHashes = incidents.ToDictionary(incident => incident,
+                incident => FileSha256(UniqueIncidentPath(root, incident)), StringComparer.Ordinal);
+            Directory.CreateDirectory(Path.GetDirectoryName(authorizationPath)!);
+            using (var stream = new FileStream(authorizationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                authorizationCreated = true;
+                JsonSerializer.Serialize(stream, new
+                {
+                    schemaVersion = "1.0",
+                    authorization = "explicit-operator-command",
+                    authorizationId,
+                    request,
+                    requestSha256 = Sha256(Encoding.UTF8.GetBytes(request)),
+                    capturedAtUtc = DateTimeOffset.UtcNow,
+                    head = gate.Head,
+                    incidents,
+                    incidentHashes,
+                    postmortem,
+                    northstarSha256 = FileSha256(Path.Combine(root, "NORTHSTAR.md")),
+                    learningsSha256 = FileSha256(Path.Combine(root, "LEARNINGS.md")),
+                    registrySha256 = FileSha256(Path.Combine(root, ".engloop", "numbering-registry.md")),
+                    gate = gateRelative,
+                    gateSha256 = FileSha256(gatePath),
+                    assemblyPath = gate.AssemblyPath,
+                    assemblySha256 = gate.AssemblySha256,
+                    toolVersion = gate.ToolVersion,
+                    manifestPath = gate.ManifestPath,
+                    manifestSha256 = gate.ManifestSha256,
+                    nativeSession = false,
+                    completionAccepted = false,
+                });
+                stream.Flush(flushToDisk: true);
+            }
+
+            Console.WriteLine($"OPERATIONS_LEARNING_SCOPE_ACTIVE mode=postmortem authorization=explicit-operator-command nativeSession=false gate={gateRelative} operatorAuthorization={authorizationRelative} incidents={string.Join(',', incidents)} postmortem={postmortem} completionAccepted=false");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            if (authorizationCreated && authorizationPath is not null && File.Exists(authorizationPath)) File.Delete(authorizationPath);
+            if (gateCreated && gatePath is not null && File.Exists(gatePath)) File.Delete(gatePath);
+            Console.Error.WriteLine(ex.Message);
+            return 1;
+        }
+    }
+
     private static int BindRequestedRepairs(string root, string sessionHash, string repairGatePath,
-        string postmortem, RepairIntentRecord intent, bool nativeContext = true, bool explicitScopeSelection = false)
+        string postmortem, RepairIntentRecord intent, bool nativeContext = true)
     {
         string[] requestedRpis = [];
         var createdRoutes = new List<string>();
@@ -1954,22 +1934,15 @@ public static class OperationsHookCommands
                 var existing = ReadGate(repairGatePath);
                 Ensure(existing.SchemaVersion == "1.0" && existing.Mode == "repair"
                     && existing.SessionHash == sessionHash && existing.Head == OperationsLearningPolicy.GitHead(root)
-                    && HashArguments(existing) == existing.ArgumentsHash,
+                    && HashArguments(existing) == existing.ArgumentsHash
+                    && HashArguments(existing) == HashArguments(arguments),
                     "repair-continuation-existing-gate-mismatch");
                 ValidateToolIdentity(root, existing);
-                if (HashArguments(existing) != HashArguments(arguments))
-                {
-                    Ensure(explicitScopeSelection, "repair-continuation-existing-gate-mismatch");
-                    var historicalPath = repairGatePath + ".history." + FileSha256(repairGatePath) + ".json";
-                    if (!File.Exists(historicalPath)) File.Copy(repairGatePath, historicalPath);
-                    Ensure(FileSha256(historicalPath) == FileSha256(repairGatePath), "repair-route-history-changed");
-                    WriteGate(root, "repair", sessionHash, repairGatePath, arguments);
-                }
             }
             else WriteGate(root, "repair", sessionHash, repairGatePath, arguments);
 
             var completion = OperationsLearningPolicy.ValidatePostmortem(root, postmortem);
-            var context = $"OPERATIONS_LEARNING_SCOPE_ACTIVE mode=repair gate={repairGatePath} continuation=true postmortem={postmortem} rpi={rpi} route={acceptance} requestedRpis={string.Join(',', requestedRpis)}. Implement every selected item under its own exact immutable route; unresolved completion evidence: {string.Join(',', completion.Failures)}. Repair authorization is not incident, PM, deployment or readiness completion. Do not stop or send the operator back for open stabilization; collect remaining evidence during the repair.";
+            var context = $"OPERATIONS_LEARNING_SCOPE_ACTIVE mode=repair gate={repairGatePath} continuation=true postmortem={postmortem} rpi={rpi} route={acceptance} requestedRpis={string.Join(',', requestedRpis)}. Implement every selected item under its own exact immutable route; unresolved completion evidence: {string.Join(',', completion.Failures)}. Repair authorization is not incident, PM, deployment or readiness completion. When deployment is operator-authorized and the scoped repair tests pass, continue through publication, canonical deployment and live workflow verification in this session. Missing whole-product Stage 08 readiness blocks closure, not independently authorized repair deployment. Preserve deployment safety gates and physical-action authorization; report a concrete release blocker, never substitute local PASS for live recovery. Do not stop or send the operator back for open stabilization; collect remaining evidence during the repair.";
             if (nativeContext) WriteHookContext("UserPromptSubmit", context);
             else Console.WriteLine("OPERATIONS_LEARNING_GUARD_ACTIVE mode=repair authorization=explicit-operator-command " + context);
             return 0;
@@ -2438,6 +2411,18 @@ public static class OperationsHookCommands
                 foreach (var path in Directory.EnumerateFiles(directory, "PM*.md"))
                 {
                     var match = Regex.Match(Path.GetFileName(path), @"^PM(?<number>\d{3})(?:[-_.]|$)", RegexOptions.CultureInvariant);
+                    if (match.Success)
+                        next = Math.Max(next, int.Parse(match.Groups["number"].Value, System.Globalization.CultureInfo.InvariantCulture) + 1);
+                }
+            }
+            var gateDirectory = Path.Combine(root, ".engloop", "out", "operations-learning-gates");
+            if (Directory.Exists(gateDirectory))
+            {
+                foreach (var path in Directory.EnumerateFiles(gateDirectory, "*.postmortem.json"))
+                {
+                    var gate = ReadGate(path);
+                    if (gate.SchemaVersion != "1.0" || gate.Mode != "postmortem" || string.IsNullOrWhiteSpace(gate.Postmortem)) continue;
+                    var match = Regex.Match(gate.Postmortem.Replace('\\', '/'), @"^\.engloop/postmortems/PM(?<number>\d{3})[-_][A-Za-z0-9][A-Za-z0-9._-]*\.md$", RegexOptions.CultureInvariant);
                     if (match.Success)
                         next = Math.Max(next, int.Parse(match.Groups["number"].Value, System.Globalization.CultureInfo.InvariantCulture) + 1);
                 }
