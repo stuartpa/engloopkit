@@ -790,10 +790,11 @@ public sealed class CodeReviewResponseTests : IDisposable
 
         Process? applyProcess = null;
         var applying = RunApplyProcessAsync(repo, gate, approval, process => applyProcess = process);
+        var mutationReady = Path.Combine(repo, ".engloop", "out", "code-review-response", "adapter-mutation.ready");
         var deadline = Stopwatch.StartNew();
-        while (ReadMutationCalls(repo).Length == 0 && deadline.Elapsed < TimeSpan.FromSeconds(30))
+        while (!File.Exists(mutationReady) && deadline.Elapsed < TimeSpan.FromSeconds(30))
             await Task.Delay(20);
-        var mutationCalls = ReadMutationCalls(repo);
+        var mutationCalls = File.Exists(mutationReady) ? ReadMutationCalls(repo) : [];
         if (mutationCalls.Length == 0)
         {
             if (!applying.IsCompleted)
@@ -1604,7 +1605,12 @@ public sealed class CodeReviewResponseTests : IDisposable
         File.WriteAllText(Path.Combine(repo, "src", "fixture.cs"), "// fixture\n");
         File.WriteAllText(Path.Combine(repo, "src", "fixture.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\" />\n");
         File.WriteAllText(Path.Combine(repo, ".engloop", "config.json"), "{\"schemaVersion\":\"2.0\",\"productId\":\"fixture\",\"artifactRoot\":\".engloop\",\"transientOutputRoot\":\".engloop/out\",\"northstarPath\":\"NORTHSTAR.md\",\"validatorCommand\":[\"dotnet\",\"--version\"],\"moduleDiscoveryCommand\":[\"dotnet\",\"--version\"],\"architectureCommand\":[\"dotnet\",\"--version\"],\"regressionCommand\":[\"dotnet\",\"--version\"],\"coverageInputs\":{\"wholeProduct\":\"src/fixture.csproj\"},\"testRunway\":{\"status\":\"proven\",\"framework\":\"xunit\",\"terseCommand\":[\"dotnet\",\"--version\"],\"boundaryTest\":\"Fixture.Boundary\",\"generatedDestination\":\"tests/generated\",\"evidenceDigest\":\"fixture\",\"provenAtRevision\":\"content:fixture\"},\"moduleInventory\":[{\"id\":\"core\",\"path\":\"src/fixture.csproj\"}]}\n");
-        File.WriteAllText(Path.Combine(repo, ".config", "dotnet-tools.json"), "{\"version\":1,\"isRoot\":true,\"tools\":{\"engloopkit\":{\"version\":\"1.19.0\",\"commands\":[\"engloopkit\"]}}}\n");
+        File.WriteAllText(Path.Combine(repo, ".config", "dotnet-tools.json"), JsonSerializer.Serialize(new
+        {
+            version = 1,
+            isRoot = true,
+            tools = new { engloopkit = new { version = typeof(Program).Assembly.GetName().Version!.ToString(3), commands = new[] { "engloopkit" } } },
+        }));
 
         var adapterScript = Path.Combine(repo, ".engloop", "provider-adapters", "fake.ps1");
         File.WriteAllText(adapterScript, FakeAdapterScript);
@@ -2031,7 +2037,7 @@ public sealed class CodeReviewResponseTests : IDisposable
             sessionHash = Sha256Text("fixture-campaign-session"),
             head,
             statusDigest = StatusDigest(repo),
-            toolVersion = "1.19.0",
+            toolVersion = typeof(Program).Assembly.GetName().Version!.ToString(3),
             manifestSha256 = FileHash(Path.Combine(repo, ".config", "dotnet-tools.json")),
             provider = "fixture-provider",
             repository = "fixture-repo",
@@ -2138,6 +2144,9 @@ $log = Join-Path (Get-Location) '.engloop/out/code-review-response/adapter-calls
 New-Item -ItemType Directory -Force (Split-Path $log -Parent) | Out-Null
 Add-Content -LiteralPath $log -Value ($payload | ConvertTo-Json -Depth 32 -Compress)
 $behavior = [string]$payload.adapterRequest.behavior
+if ($behavior -eq 'slow-success' -and [string]$payload.phase -eq 'apply') {
+    [IO.File]::WriteAllText((Join-Path (Split-Path $log -Parent) 'adapter-mutation.ready'), 'ready')
+}
 if ([string]$payload.phase -eq 'inspect') {
     if ($behavior -eq 'inspect-exit-failure') { exit 9 }
     if ($behavior -eq 'inspect-invalid-json') { 'not-json'; exit 0 }

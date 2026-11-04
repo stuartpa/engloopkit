@@ -129,7 +129,9 @@ public sealed class ToolSurfaceFailureTests : IDisposable
 
         CopyPromptSurface(overwrite: true);
         var stage20 = Path.Combine(_root, "extensions", "engloopkit", "commands", "speckit.engloop.20-incident.md");
-        File.WriteAllText(stage20, File.ReadAllText(stage20).Replace("send: false", "send: true", StringComparison.Ordinal));
+        var original = File.ReadAllText(stage20);
+        Assert.Contains("send: true", original, StringComparison.Ordinal);
+        File.WriteAllText(stage20, original.Replace("send: true", "send: false", StringComparison.Ordinal));
         Assert.Equal(1, ValidationCommands.ValidateAgentSurfaces(["--root", _root]));
     }
 
@@ -149,7 +151,9 @@ public sealed class ToolSurfaceFailureTests : IDisposable
 
         CopyPromptSurface(overwrite: true);
         var stage20 = Path.Combine(_root, "extensions", "engloopkit", "commands", "speckit.engloop.20-incident.md");
-        File.WriteAllText(stage20, File.ReadAllText(stage20).Replace("send: false", "send: false\n    model: forbidden", StringComparison.Ordinal));
+        var original = File.ReadAllText(stage20);
+        Assert.Contains("send: true", original, StringComparison.Ordinal);
+        File.WriteAllText(stage20, original.Replace("send: true", "send: true\n    model: forbidden", StringComparison.Ordinal));
         Assert.Equal(1, ValidationCommands.ValidateAgentSurfaces(["--root", _root]));
     }
 

@@ -193,6 +193,29 @@ public sealed class OperationsLearningPolicyTests : IDisposable
         Reject(false, "- **SEK scenario ID:** `NOT-REQUIRED`", "- **SEK scenario ID:** `SEK-SCENARIO:unexpected`", "repair-contract-sek-fields-must-be-not-required");
     }
 
+    [Theory]
+    [InlineData("0.1.4", true)]
+    [InlineData("0.1.3", false)]
+    [InlineData("0.1.5", false)]
+    public void Sek014Analysis_requiresMatchingExplicitManifestPin(string manifestVersion, bool accepted)
+    {
+        var path = WritePostmortem(PyramidMode.NoChange, sekRelevant: true);
+        var text = File.ReadAllText(Full(path));
+        Assert.Contains("- **SEK version:** `0.1.3`", text);
+        File.WriteAllText(Full(path), text.Replace("- **SEK version:** `0.1.3`", "- **SEK version:** `0.1.4`", StringComparison.Ordinal));
+        Directory.CreateDirectory(Full(".config"));
+        File.WriteAllText(Full(".config/dotnet-tools.json"), JsonSerializer.Serialize(new
+        {
+            version = 1, isRoot = true,
+            tools = new Dictionary<string, object> { ["specexplorerkit.tool"] = new { version = manifestVersion, commands = new[] { "sek" } } },
+        }));
+
+        var result = OperationsLearningPolicy.ValidatePostmortem(_root, path, ["IN005"]);
+
+        Assert.Equal(accepted, result.Passed);
+        if (!accepted) Assert.Contains("sek-version-must-be-0.1.3", result.Failures);
+    }
+
     [Fact]
     public void ToolExecutesExactGate_andCloseRequiresImmutableRouteReceiptAndReadiness()
     {
