@@ -125,7 +125,8 @@ public sealed class CommandSurfaceTests
         Assert.Contains("Persist the new incident evidence before handing off", incident, StringComparison.Ordinal);
         Assert.Contains("`create_file`", incident, StringComparison.Ordinal);
         var postmortemContract = System.Text.RegularExpressions.Regex.Replace(postmortem, @"\s+", " ");
-        Assert.Contains("When no explicit route was bound and the prompt lacks internal bindings, whether or not a hook emits", postmortemContract, StringComparison.Ordinal);
+    Assert.Contains("When a native hook actually emits", postmortemContract, StringComparison.Ordinal);
+    Assert.DoesNotContain("whether or not a hook emits", postmortemContract, StringComparison.Ordinal);
         Assert.Contains("For this active Stage 21 collector's protected operations, use `read`, `search`, and `vscode_askQuestions`", postmortemContract, StringComparison.Ordinal);
         Assert.Contains("Do not infer that this definition is the active agent merely because it was read.", postmortemContract, StringComparison.Ordinal);
         Assert.Contains("Separately explicit user authorization to maintain ELK in its own repository does not require downstream repair-source scope.", postmortemContract, StringComparison.Ordinal);
@@ -135,6 +136,11 @@ public sealed class CommandSurfaceTests
         Assert.Contains("bind explicit inputs matching the selected PM's `RPIxxx learning contract` exactly", repairContract, StringComparison.Ordinal);
         Assert.Contains("do not invent rule IDs, acceptance paths, or PASS evidence.", repairContract, StringComparison.Ordinal);
         Assert.Contains("Stage 08 gates readiness and formal closure, not independently authorized repair deployment.", repairContract, StringComparison.Ordinal);
+        Assert.Contains("nativeSession=false", postmortem, StringComparison.Ordinal);
+        Assert.Contains("nativeSession=false", repair, StringComparison.Ordinal);
+        Assert.Contains("never borrow a historical route", repair, StringComparison.Ordinal);
+        Assert.Contains("An unrelated dirty worktree is not a deployment blocker", repair, StringComparison.Ordinal);
+        Assert.Contains("The allocator treats the registry as a lower bound", postmortem, StringComparison.Ordinal);
     }
 
     [Fact]

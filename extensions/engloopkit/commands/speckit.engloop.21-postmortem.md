@@ -133,6 +133,11 @@ no explicit PM path it derives the filename from the unique incident filename an
 registry number. A separate hashed operator-intent record authorizes the binding; no
 question confirmation receipt or tool-use selection is fabricated.
 
+The allocator treats the registry as a lower bound and skips all existing PM
+identities in the active postmortem directory. A stale counter alone is not a reason
+to stop or ask the operator for flags. Preserve the registry during binding, advance
+its PM row only after scope activation, and never overwrite an existing PM.
+
 If an earlier tool installation left only an unbound host and repair intent, a fresh
 native affirmative PM request at the same HEAD can renew that host after validating
 its historical identity. The hook archives the old host, intent, and collection
@@ -170,8 +175,18 @@ immutable route; operator intent alone permits neither source edits nor completi
 This distinction follows `RULE:readiness-is-a-gate` and `PM001/LEARN001-003`:
 authorization to analyze is not evidence that a repair or readiness check passed.
 
-When no explicit route was bound and the prompt lacks internal bindings, whether or not a hook emits
-`OPERATIONS_POSTMORTEM_CONTEXT_COLLECTION_ACTIVE`:
+## Missing Native Hooks
+
+Missing hook output alone is not an active collector or a protected-tool denial.
+Outside a bound native host, when the user's affirmative request uniquely selects
+the incident, use the audited operator-command path:
+`dotnet tool run engloopkit -- operations-hook authorize postmortem --root . --request "Create the postmortem for INnnn."`
+Retain the emitted scope and `nativeSession=false`; this is not native binding,
+stabilization, completion, or permission to bypass an actual denial. Complete any
+missing incident prerequisites without borrowing a historical route.
+
+When a native hook actually emits `OPERATIONS_POSTMORTEM_CONTEXT_COLLECTION_ACTIVE`
+or a protected-tool decision activates collection, and no route is bound:
 
 1. For this active Stage 21 collector's protected operations, use `read`, `search`, and `vscode_askQuestions`; do not
   edit source/evidence, invoke a subagent, or run commands. Do not request
