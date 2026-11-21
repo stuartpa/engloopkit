@@ -682,6 +682,83 @@ public sealed class OperationsLearningHookTests : IDisposable
     }
 
     [Fact]
+    public void NaturalLanguagePostmortem_copilotCliHostToolNamesAndAskUserConfirmationBind()
+    {
+        var repo = CreateRepository();
+        const string session = "copilot-cli-host";
+        _ = BeginCollection(repo, session);
+        foreach (var tool in new[] { "Read", "Grep", "Glob", "view", "tool_search_tool", "AskUserQuestion" })
+            AssertPostmortemCollectionDecision(RunGuard(repo, session, tool, new { }), "allow");
+        foreach (var tool in new[] { "Bash", "Write", "Edit", "Agent" })
+            AssertPostmortemCollectionDecision(RunGuard(repo, session, tool, new { }), "deny");
+
+        const string postmortem = ".engloop/postmortems/PM005-cli-host.md";
+        JsonObject AskUser(string title = "Confirm postmortem", params string[] options) => new()
+        {
+            ["message"] = $"Use incidents IN001 and create {postmortem}?",
+            ["requestedSchema"] = new JsonObject
+            {
+                ["properties"] = new JsonObject
+                {
+                    ["decision"] = new JsonObject
+                    {
+                        ["type"] = "string",
+                        ["title"] = title,
+                        ["enum"] = new JsonArray((options.Length == 0 ? ["Confirm", "Choose different incident/path", "Cancel"] : options)
+                            .Select(option => (JsonNode?)JsonValue.Create(option)).ToArray()),
+                    },
+                },
+            },
+        };
+        (int ExitCode, string Output, string Error) Answer(JsonObject question, string text)
+            => RunHookRaw(repo, ["post-tool", "postmortem"], JsonSerializer.Serialize(new
+            {
+                hook_event_name = "PostToolUse",
+                cwd = repo,
+                session_id = session,
+                timestamp = "2026-11-21T13:00:00Z",
+                tool_name = "AskUserQuestion",
+                tool_input = question,
+                tool_result = new { result_type = "success", text_result_for_llm = text },
+            }));
+        var bindingPath = Path.Combine(repo, ".engloop", "out", "postmortem-context", Sha256ForTest(session) + ".binding.json");
+
+        foreach (var (question, text, expected) in new[]
+        {
+            (AskUser(), "User declined", "answer-missing"),
+            (AskUser(), "User responded: Proceed", "decision-invalid"),
+            (AskUser("Proceed?"), "User responded: Confirm", "header-invalid"),
+            (AskUser("Confirm postmortem", "Cancel", "Confirm", "Choose different incident/path"), "User responded: Confirm", "options-invalid"),
+        })
+        {
+            var rejected = Answer(question, text);
+            Assert.True(Continues(rejected), rejected.Output + rejected.Error);
+            Assert.Contains("OPERATIONS_POSTMORTEM_CONFIRMATION_UNVERIFIED", rejected.Output);
+            Assert.Contains(expected, rejected.Output, StringComparison.OrdinalIgnoreCase);
+            Assert.False(File.Exists(bindingPath));
+        }
+
+        var bound = Answer(AskUser(), "User responded: Confirm");
+        Assert.True(Continues(bound), bound.Output + bound.Error);
+        Assert.Contains("POSTMORTEM_ROUTE_BOUND", bound.Output);
+        Assert.True(File.Exists(bindingPath));
+
+        void AssertBoundAllowed((int ExitCode, string Output, string Error) result)
+        {
+            Assert.True(Continues(result), result.Output + result.Error);
+            Assert.DoesNotContain("\"permissionDecision\":\"deny\"", result.Output, StringComparison.Ordinal);
+            Assert.Contains("OPERATIONS_LEARNING_SCOPE_ACTIVE", result.Output, StringComparison.Ordinal);
+        }
+        AssertBoundAllowed(RunGuard(repo, session, "Write", new { path = postmortem }));
+        AssertPostmortemCollectionDecision(RunGuard(repo, session, "Write", new { path = "src/Program.cs" }), "deny", allowDiagnostic: true);
+        AssertBoundAllowed(RunGuard(repo, session, "Bash", new
+        {
+            command = $"dotnet tool run engloopkit -- validate postmortem-learning --root . --incidents IN001 --postmortem {postmortem}",
+        }));
+        AssertPostmortemCollectionDecision(RunGuard(repo, session, "Bash", new { command = "git push" }), "deny", allowDiagnostic: true);
+    }
+
+    [Fact]
     public void NaturalLanguagePostmortem_emptyConfirmationResponseIsNotTreatedAsDeclineAndOffersRetry()
     {
         var repo = CreateRepository();

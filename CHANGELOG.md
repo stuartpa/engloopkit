@@ -3,6 +3,19 @@
 All notable changes to EngLoopKit are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Stage 21 postmortem collection no longer deadlocks on Copilot CLI/SDK hosts. PascalCase
+  hooks on those hosts receive Claude-compatible tool names (`Read`, `Grep`, `Glob`, `Bash`,
+  `Write`, `Edit`, `AskUserQuestion`) and `tool_result.text_result_for_llm` without a
+  `tool_use_id`, so reads and the `ask_user` confirmation were denied and the route could
+  never bind. The guard now canonicalizes host tool names, permits `view`/`grep`/`glob`/
+  `tool_search_tool`/`ask_user` during read-only collection, and binds the exact
+  `ask_user` confirmation form (`title: Confirm postmortem`, fixed `enum` options, exact
+  question `message`) from the host's `User responded: <option>` result. Declines,
+  free-form, reordered, or altered forms still never authorize.
 ## [1.19.0] - 2026-09-07
 
 ### Fixed

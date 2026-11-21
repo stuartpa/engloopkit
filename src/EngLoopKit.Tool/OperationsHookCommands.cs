@@ -18,12 +18,37 @@ public static class OperationsHookCommands
     private static readonly HashSet<string> CollectionReadOrQuestionTools = new(StringComparer.OrdinalIgnoreCase)
     {
         "read", "search", "read_file", "file_search", "grep_search", "semantic_search", "list_dir", "vscode_askQuestions",
+        "view", "grep", "glob", "rg", "tool_search_tool", HostQuestionTool,
     };
 
     private static readonly HashSet<string> PostmortemRetryTools = new(StringComparer.OrdinalIgnoreCase)
     {
         "read", "search", "read_file", "file_search", "grep_search", "semantic_search", "list_dir",
+        "view", "grep", "glob", "rg",
     };
+
+    // Copilot CLI/SDK hosts report Claude-compatible tool names to PascalCase hooks.
+    private const string HostQuestionTool = "ask_user";
+    private static readonly Dictionary<string, string> HostToolAliases = new(StringComparer.Ordinal)
+    {
+        ["Read"] = "view",
+        ["Write"] = "create",
+        ["Edit"] = "edit",
+        ["Grep"] = "grep",
+        ["Glob"] = "glob",
+        ["Bash"] = "powershell",
+        ["WebFetch"] = "web_fetch",
+        ["WebSearch"] = "web_search",
+        ["AskUserQuestion"] = HostQuestionTool,
+        ["Agent"] = "task",
+        ["Task"] = "task",
+    };
+
+    private static string CanonicalToolName(string toolName)
+        => HostToolAliases.TryGetValue(toolName, out var canonical) ? canonical : toolName;
+
+    private static string ReadToolName(JsonElement input)
+        => CanonicalToolName(ReadString(input, "tool_name", "toolName"));
 
     private sealed record GateRecord(
         string SchemaVersion,
@@ -462,7 +487,7 @@ public static class OperationsHookCommands
     private static int Guard(string root, string mode, string sessionHash, string gatePath, JsonElement input)
     {
         Ensure(mode == "postmortem", "operations-hook-guard-mode-invalid");
-        var toolName = ReadString(input, "tool_name", "toolName");
+        var toolName = ReadToolName(input);
         var collectionPath = CollectionPath(root, sessionHash);
         if (File.Exists(collectionPath))
         {
@@ -474,7 +499,7 @@ public static class OperationsHookCommands
                 var allow = IsCollectionReadOrQuestionTool(toolName);
                 WritePostmortemCollectionDecision(allow, allow
                     ? "Stage 21 context collection permits read, search, and questions."
-                    : "This Stage 21 context-collection tool call was blocked; no action ran. Continue with read, search, or vscode_askQuestions. Do not retry terminal commands or request privileged actions.");
+                    : "This Stage 21 context-collection tool call was blocked; no action ran. Continue with read, search, or vscode_askQuestions (ask_user on Copilot CLI/SDK hosts). Do not retry terminal commands or request privileged actions.");
             }
             catch (Exception ex)
             {
@@ -521,7 +546,8 @@ public static class OperationsHookCommands
             return 0;
         }
         if (TryRestorePostmortemActivation(root, sessionHash, input)) return 0;
-        if (ReadString(input, "tool_name", "toolName") != "vscode_askQuestions")
+        var questionTool = ReadToolName(input);
+        if (questionTool is not ("vscode_askQuestions" or HostQuestionTool))
         {
             if (TryRetryPostmortemBinding(root, sessionHash, input)) return 0;
             WriteResult(true);
@@ -535,12 +561,22 @@ public static class OperationsHookCommands
         }
         var collection = ReadCollection(collectionPath);
         ValidateCollection(root, collection);
-        var toolUseId = ReadString(input, "tool_use_id", "toolUseId");
-        Ensure(!string.IsNullOrWhiteSpace(toolUseId), "postmortem-route-confirmation-tool-use-id-missing");
+        var hostQuestion = questionTool == HostQuestionTool;
         Ensure(TryReadToolElement(input, "tool_input", "toolInput", out var toolInput), "postmortem-route-confirmation-input-missing");
-        Ensure(TryReadToolElement(input, "tool_response", "toolResponse", out var toolResponse), "postmortem-route-confirmation-response-missing");
-        var proposal = ReadConfirmationQuestion(toolInput);
-        var decision = ReadConfirmationDecision(toolResponse, proposal.Header, proposal.Question);
+        JsonElement toolResponse;
+        if (hostQuestion)
+            Ensure(TryReadHostToolResponse(input, out toolResponse), "postmortem-route-confirmation-response-missing");
+        else
+            Ensure(TryReadToolElement(input, "tool_response", "toolResponse", out toolResponse), "postmortem-route-confirmation-response-missing");
+        var toolUseId = ReadString(input, "tool_use_id", "toolUseId");
+        // Copilot CLI/SDK hook payloads carry no tool-use ID; bind the receipt to the exact host exchange instead.
+        if (hostQuestion && string.IsNullOrWhiteSpace(toolUseId))
+            toolUseId = "host-" + Sha256(Encoding.UTF8.GetBytes(toolInput.GetRawText() + "\n" + toolResponse.GetRawText() + "\n" + ReadTimestamp(input)));
+        Ensure(!string.IsNullOrWhiteSpace(toolUseId), "postmortem-route-confirmation-tool-use-id-missing");
+        var proposal = hostQuestion ? ReadHostConfirmationQuestion(toolInput) : ReadConfirmationQuestion(toolInput);
+        var decision = hostQuestion
+            ? ReadHostConfirmationDecision(toolResponse)
+            : ReadConfirmationDecision(toolResponse, proposal.Header, proposal.Question);
 
         if (decision == "Cancel")
         {
@@ -589,9 +625,10 @@ public static class OperationsHookCommands
 
     private static bool TryRetryPostmortemBinding(string root, string sessionHash, JsonElement input)
     {
-        var toolName = ReadString(input, "tool_name", "toolName");
+        var toolName = ReadToolName(input);
         if (!PostmortemRetryTools.Contains(toolName)
-            || !TryReadToolElement(input, "tool_response", "toolResponse", out var toolResponse)
+            || !(TryReadToolElement(input, "tool_response", "toolResponse", out var toolResponse)
+                || TryReadHostToolResponse(input, out toolResponse))
             || toolResponse.ValueKind == JsonValueKind.Object
                 && (toolResponse.TryGetProperty("isError", out var isError) && isError.ValueKind == JsonValueKind.True
                     || toolResponse.TryGetProperty("error", out var error) && error.ValueKind is not JsonValueKind.Null and not JsonValueKind.Undefined))
@@ -1296,8 +1333,9 @@ public static class OperationsHookCommands
     private static bool TryRestorePostmortemActivation(string root, string sessionHash, JsonElement input)
     {
         if (ReadString(input, "hookEventName", "hook_event_name") != "PostToolUse"
-            || !PostmortemRetryTools.Contains(ReadString(input, "tool_name", "toolName"))
-            || !TryReadToolElement(input, "tool_response", "toolResponse", out var response)
+            || !PostmortemRetryTools.Contains(ReadToolName(input))
+            || !(TryReadToolElement(input, "tool_response", "toolResponse", out var response)
+                || TryReadHostToolResponse(input, out response))
             || response.ValueKind == JsonValueKind.Object
                 && (response.TryGetProperty("isError", out var isError) && isError.ValueKind == JsonValueKind.True
                     || response.TryGetProperty("error", out var error) && error.ValueKind is not JsonValueKind.Null and not JsonValueKind.Undefined)
@@ -2346,6 +2384,90 @@ public static class OperationsHookCommands
         var values = selected.EnumerateArray().Select(item => item.GetString() ?? string.Empty).ToArray();
         Ensure(values.Length == 1, "postmortem-route-confirmation-selection-invalid");
         return values[0];
+    }
+
+    private static readonly string[] ConfirmationLabels = ["Confirm", "Choose different incident/path", "Cancel"];
+
+    private static bool TryReadHostToolResponse(JsonElement input, out JsonElement value)
+    {
+        foreach (var name in new[] { "tool_result", "toolResult", "tool_response", "toolResponse" })
+        {
+            if (!input.TryGetProperty(name, out var element)) continue;
+            if (element.ValueKind == JsonValueKind.Object)
+            {
+                value = element.Clone();
+                return true;
+            }
+            if (element.ValueKind == JsonValueKind.String)
+            {
+                using var wrapped = JsonDocument.Parse(JsonSerializer.Serialize(new { text_result_for_llm = element.GetString() }));
+                value = wrapped.RootElement.Clone();
+                return true;
+            }
+        }
+        value = default;
+        return false;
+    }
+
+    private static string ReadTimestamp(JsonElement input)
+    {
+        if (input.TryGetProperty("timestamp", out var timestamp))
+            return timestamp.ValueKind == JsonValueKind.String ? timestamp.GetString()! : timestamp.GetRawText();
+        return string.Empty;
+    }
+
+    // ask_user elicitation: { message, requestedSchema: { properties: { <field>: { type, title, enum } } } }.
+    private static (string Header, string Question, string[] Incidents, string Postmortem) ReadHostConfirmationQuestion(JsonElement input)
+    {
+        Ensure(input.ValueKind == JsonValueKind.Object, "postmortem-route-confirmation-questions-invalid");
+        if (input.TryGetProperty("questions", out _)) return ReadConfirmationQuestion(input);
+        Ensure(input.TryGetProperty("requestedSchema", out var schema) && schema.ValueKind == JsonValueKind.Object,
+            "postmortem-route-confirmation-questions-invalid");
+        Ensure(schema.TryGetProperty("properties", out var properties) && properties.ValueKind == JsonValueKind.Object,
+            "postmortem-route-confirmation-questions-invalid");
+        var fields = properties.EnumerateObject().ToArray();
+        Ensure(fields.Length == 1, "postmortem-route-confirmation-question-count-invalid");
+        var field = fields[0].Value;
+        Ensure(field.ValueKind == JsonValueKind.Object, "postmortem-route-confirmation-questions-invalid");
+        var header = ReadString(field, "title");
+        Ensure(header == "Confirm postmortem", "postmortem-route-confirmation-header-invalid");
+        Ensure(ReadString(field, "type") == "string", "postmortem-route-confirmation-multiselect-forbidden");
+        Ensure(field.TryGetProperty("enum", out var options) && options.ValueKind == JsonValueKind.Array,
+            "postmortem-route-confirmation-options-missing");
+        var labels = options.EnumerateArray().Select(option => option.ValueKind == JsonValueKind.String ? option.GetString()! : string.Empty).ToArray();
+        Ensure(labels.SequenceEqual(ConfirmationLabels, StringComparer.Ordinal), "postmortem-route-confirmation-options-invalid");
+        var questionText = ReadString(input, "message");
+        var match = Regex.Match(questionText, @"^Use incidents (?<incidents>IN\d{3}(?:,IN\d{3})*) and create (?<postmortem>\.engloop/postmortems/PM\d{3}[_-][A-Za-z0-9][A-Za-z0-9._-]*\.md)\?$", RegexOptions.CultureInvariant);
+        Ensure(match.Success, "postmortem-route-confirmation-question-invalid");
+        return (header, questionText, IdList(match.Groups["incidents"].Value, @"^IN\d{3}$", "incident"), PostmortemPath(match.Groups["postmortem"].Value));
+    }
+
+    // The host returns "User responded: <value>"; declines and cancellations never produce a fixed-option value.
+    private static string ReadHostConfirmationDecision(JsonElement response)
+    {
+        Ensure(response.ValueKind == JsonValueKind.Object, "postmortem-route-confirmation-answer-invalid");
+        var text = ReadString(response, "text_result_for_llm", "textResultForLlm").Trim();
+        var match = Regex.Match(text, @"^User responded:\s*(?<value>.+?)\s*$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
+        Ensure(match.Success, "postmortem-route-confirmation-answer-missing");
+        var value = match.Groups["value"].Value;
+        if (value.StartsWith('{'))
+        {
+            try
+            {
+                using var answer = JsonDocument.Parse(value);
+                var values = answer.RootElement.ValueKind == JsonValueKind.Object
+                    ? answer.RootElement.EnumerateObject().Select(property => property.Value).ToArray()
+                    : [];
+                Ensure(values.Length == 1 && values[0].ValueKind == JsonValueKind.String, "postmortem-route-confirmation-selection-invalid");
+                value = values[0].GetString()!;
+            }
+            catch (JsonException)
+            {
+                throw new InvalidOperationException("postmortem-route-confirmation-selection-invalid");
+            }
+        }
+        Ensure(ConfirmationLabels.Contains(value, StringComparer.Ordinal), "postmortem-route-confirmation-decision-invalid");
+        return value;
     }
 
     private static string PostmortemContextPath(string gatePath) => gatePath + ".context-required";
