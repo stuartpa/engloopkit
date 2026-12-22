@@ -28,6 +28,9 @@ documented, proposed and unknown capabilities. State the user's problem, outcome
 scope, non-goals and open decisions. Ask about real trade-offs; do not invent consensus.
 Keep schedules in separate planning artifacts. Preserve prior direction in Git, not numbered copies.
 
+Offer `speckit.engloop.02-scaffold` for a new project, `speckit.engloop.03-architect`
+for changed boundaries, or `speckit.engloop.04-refactor` for an approved slice.
+
 ## Verification
 
 singleton direction file and all required sections present.

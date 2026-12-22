@@ -31,6 +31,8 @@ Classify every path not exercised by 07. Model intended behavior; get approval f
 residue deletion and revalidate before adding direct unit/property tests. Resolve ambiguity.
 Compute whole-product readiness from current evidence for every configured module.
 Report NOT READY for gaps. Never trade coverage against correctness. This is not an entry gate.
+Offer `speckit.engloop.04-refactor` for defects, `speckit.engloop.05-model` for gaps,
+`speckit.engloop.07-validate` for replay or `speckit.engloop.09-debugger-walk-thru` for inspection.
 
 ## Verification
 

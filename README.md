@@ -14,7 +14,8 @@ The workflow separates delivery/readiness, operations, stewardship, and local
 overlay utility work into
 ordered command lanes. A command number is a picker identity—not an automatic scheduler.
 Ordinary handoffs are review-first (`send: false`). Incident → Postmortem → Repair
-handoffs auto-send (`send: true`) so the operations loop flows without retyping.
+handoffs request auto-send (`send: true`) on supporting hosts. Copilot CLI may ignore
+`handoffs` and `argument-hint`; the instructions also name each next agent directly.
 
 **ELK has no agent hooks.** The user can always select any ELK agent, in any order, in
 any harness. Evidence gates are explicit validators that each agent runs as its

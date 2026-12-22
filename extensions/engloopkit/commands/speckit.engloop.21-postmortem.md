@@ -36,8 +36,11 @@ Use `dotnet tool run engloopkit -- validate postmortem-learning --root . --incid
 
 ## Navigation
 
-Missing evidence limits claims, never navigation. Offer the next stage via the host handoff
-tool if available, or name it for direct selection. A handoff is not authorization.
+Missing evidence limits claims, never navigation.
+Always offer `speckit.engloop.22-repair` now for discussion, even with an incomplete PM
+or failed check. Use the host handoff if available; otherwise give that exact agent name
+for direct selection. Carry gaps forward, not approval. `speckit.engloop.42-learnings-pyramid`
+is optional stewardship, never a prerequisite.
 
 Search `.engloop/` explicitly, including ignored files. Use its numbering registry for new records.
 Read `.specify/extensions/engloop/references/21.md` for procedure and examples

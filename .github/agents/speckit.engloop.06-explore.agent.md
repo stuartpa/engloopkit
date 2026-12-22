@@ -27,6 +27,8 @@ validate, explore, check acceptance and generate against the actual binding. Kee
 rejection machines distinct from scenario slices. Register private outputs before creation.
 Reject incomplete, empty, stale or unexpectedly bounded results; never edit generated tests.
 
+Offer `speckit.engloop.05-model` for modeling gaps or `speckit.engloop.07-validate` for replay.
+
 ## Verification
 
 generated suites are fresh, exploration is bounded, and ELK's required legal and model-derived rejection evidence is present.

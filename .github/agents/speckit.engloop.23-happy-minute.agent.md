@@ -23,6 +23,8 @@ Record only readily available evidence and explicitly supplied context. Mark unk
 NOT-PROVIDED and redact sensitive data. Do not change the product or infer causation.
 Only Stage 42 can accept reusable positive provenance.
 
+Offer `speckit.engloop.42-learnings-pyramid` for optional stewardship.
+
 ## Verification
 
 the counter advanced before creation, the filename is unique, gratitude remains prominent, available facts are labeled by source, missing details say `NOT-PROVIDED`, and sensitive data is redacted.

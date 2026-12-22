@@ -22,6 +22,7 @@ Deliver one authorized SPEC task, REFACT slice or routed repair under the curren
 and architecture. Do not choose a new plan or widen scope. Use Spec Kit `implement` or `bug.fix`
 as the single writer where selected, not a second implementation. Check the diff and evidence.
 For changed intent use `assess` before planning. Apply the relevant 05-08 checks.
+Offer `speckit.engloop.05-model` for stateful behavior.
 
 ## Verification
 

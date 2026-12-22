@@ -58,6 +58,19 @@ public sealed class AgentSurfaceValidationTests
     }
 
     [Fact]
+    public void DirectSelection_survivesHostsThatIgnoreHandoffFrontmatter()
+    {
+        foreach (var path in Directory.GetFiles(CommandsDir, "speckit.engloop.*.md"))
+        {
+            var source = File.ReadAllText(path);
+            var agent = File.ReadAllText(Path.Combine(Root, ".github", "agents", Path.GetFileNameWithoutExtension(path) + ".agent.md"));
+            var body = agent[agent.IndexOf("User input:", StringComparison.Ordinal)..];
+            foreach (Match target in Regex.Matches(source, @"(?m)^    agent: (speckit\.engloop\.[\w-]+)"))
+                Assert.Contains($"`{target.Groups[1].Value}`", body, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void CommandFrontmatter_enforcesRequiredAndForbiddenFields()
     {
         foreach (var file in Directory.GetFiles(CommandsDir, "speckit.engloop.*.md", SearchOption.TopDirectoryOnly))

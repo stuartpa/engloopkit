@@ -34,6 +34,9 @@ Work with the user to plan one change aligned with current direction and archite
 Default to `point`; only use `bounded` or `deep` when explicitly requested. Classify
 reusable components versus product behavior. Record options and testable ordered slices
 for Stage 04. Never implement here or infer the model, budget or scope.
+Offer `speckit.engloop.01-northstar` or `speckit.engloop.03-architect` for changed
+direction or boundaries, `speckit.engloop.04-refactor` for approved work, or
+`speckit.engloop.41-deadcode` for a deletion proposal.
 
 ## Verification
 

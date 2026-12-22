@@ -23,6 +23,8 @@ Record the alternatives, trade-off, dependency direction and executable check in
 Extract genuinely reusable components; keep product decisions in the vertical. Reuse the
 Spec Kit constitution and project checks. Do not invent a working check or install a new gate.
 
+Offer `speckit.engloop.04-refactor` for the next approved implementation slice.
+
 ## Verification
 
 architecture evidence passes and references current direction.

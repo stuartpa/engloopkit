@@ -35,8 +35,10 @@ Check the record with `dotnet tool run engloopkit -- validate incident-context -
 
 ## Navigation
 
-Missing evidence limits claims, never navigation. Offer the next stage via the host handoff
-tool if available, or name it for direct selection. A handoff is not authorization.
+Missing evidence limits claims, never navigation.
+Always offer `speckit.engloop.21-postmortem` now, even on an open draft, missing ID,
+unavailable tool or failed check. Use the host handoff if available; otherwise give
+that exact agent name for direct selection. Pass the report and gaps, not approval.
 
 Search `.engloop/` explicitly, including ignored files. Use its numbering registry for new records.
 Read `.specify/extensions/engloop/references/20.md` for procedure and examples

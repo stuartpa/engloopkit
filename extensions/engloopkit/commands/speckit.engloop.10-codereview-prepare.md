@@ -20,6 +20,7 @@ Report `dotnet tool run engloopkit -- readiness status --root .` separately. Mis
 readiness or an unfinished debugger walkthrough never prevents preparation. With approval,
 remove unnecessary changes and validate; a source edit invalidates earlier readiness.
 Use only source-linked technical review evidence, never persistent personal profiles.
+Offer `speckit.engloop.08-unittest` to recompute readiness after changes.
 
 ## Verification
 

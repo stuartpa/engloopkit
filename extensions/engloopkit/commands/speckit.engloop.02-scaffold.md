@@ -27,6 +27,9 @@ For a Python rehearsal with pytest and a real process binding, run
 `pwsh .specify/extensions/engloop/scripts/Test-PythonRunway.ps1 -Python <interpreter>`.
 The example proves the tools work, not that the consumer's own boundary passes.
 
+Offer `speckit.engloop.03-architect` for architecture or the optional
+`speckit.engloop.09-debugger-walk-thru` to inspect the slice.
+
 ## Verification
 
 The real boundary was discovered and the pass/fail/re-pass sequence is recorded.

@@ -33,7 +33,8 @@ User input: $ARGUMENTS
 Replay the freshly generated suite against the real implementation. Collect generated-only
 coverage with matching source and binding hashes. Account for all configured modules and
 report unreached paths. Do not merge direct tests into this measurement or claim readiness.
-Send implementation, intent or exploration gaps to 04, 05 or 06 respectively.
+Offer `speckit.engloop.04-refactor`, `speckit.engloop.05-model` or `speckit.engloop.06-explore`
+for implementation, intent or exploration gaps respectively; `speckit.engloop.08-unittest` for disposition.
 
 ## Verification
 

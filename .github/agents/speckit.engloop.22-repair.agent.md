@@ -34,8 +34,9 @@ Use `dotnet tool run engloopkit -- validate repair-learning --root . --postmorte
 
 ## Navigation
 
-Missing evidence limits claims, never navigation. Offer the next stage via the host handoff
-tool if available, or name it for direct selection. A handoff is not authorization.
+Missing evidence limits claims, never navigation. Offer `speckit.engloop.04-refactor`
+for an approved implementation slice via the host handoff or by exact name. Never treat
+a handoff as approval. A gap keeps the repair open; the user can select any agent or retry.
 
 Search `.engloop/` explicitly, including ignored files. Use its numbering registry for new records.
 Read `.specify/extensions/engloop/references/22.md` for procedure and examples

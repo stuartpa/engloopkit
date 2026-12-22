@@ -55,7 +55,9 @@ approval. Do not change integrations or options on someone else's behalf.
 ## Work and recovery
 
 Select `speckit.engloop.01-northstar` in a fresh Agent Host chat. For an incident,
-select `speckit.engloop.20-incident`, then 21 and 22. You may switch at any time.
+select `speckit.engloop.20-incident`, `speckit.engloop.21-postmortem` or
+`speckit.engloop.22-repair` at any time. In Copilot CLI use `--agent <exact-name>`
+if the host ignores handoff metadata. An incomplete record never traps you in a stage.
 An ELK handoff carries evidence, not permission to implement. The user decides
 mitigation. See [process choices](../extensions/engloopkit/references/spec-kit.md).
 

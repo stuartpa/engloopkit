@@ -19,6 +19,7 @@ Diagnose the requested session or bounded window read-only. Use approved session
 aggregates where available; label proxies and unavailable measures. Rank repair candidates
 with evidence. No source/config changes, raw chat exports, package installs or polling.
 Write only the single compact analysis JSON, excluding it from the source-state digest.
+Offer `speckit.engloop.31-token-efficiency-implement` for explicitly approved items.
 
 ## Verification
 

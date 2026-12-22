@@ -21,6 +21,7 @@ User input: $ARGUMENTS
 Verify and pack only manifest-owned private state. Confirm any extra paths were
 registered before use. Reject tracked or leaked paths, secrets and repository-internal
 archive destinations. The ZIP is unencrypted. Do not edit tracked ignores or product files.
+Offer `speckit.engloop.01-northstar` to establish local direction.
 
 ## Verification
 

@@ -20,6 +20,8 @@ Use the installed SEK skills, not a guessed Cord dialect. Include interacting st
 branches and model-derived rejections. Register private overlay output paths before writes.
 Use direct tests for generic components, never a tautological model.
 
+Offer `speckit.engloop.06-explore` to explore and generate conformance tests.
+
 ## Verification
 
 The model builds; `dotnet tool run sek -- validate --project <project>` passes with the intended actions.
