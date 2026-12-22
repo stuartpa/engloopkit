@@ -5,8 +5,9 @@
   ELK small, and stop hooks from refusing agent navigation
 - **Cadence:** Maintainer-directed evolution review
 - **Status:** CHOSEN
-- **Delivery route:** Small bounded releases (each 90 minutes or less), each through Stage 04 and the
-  applicable Stage 05–08 gates
+- **Delivery route:** One complete 1.21 candidate before the owner's overlay trial, through Stage 04
+  and applicable Stage 05–08 gates. The owner exempted this candidate from the small-release time
+  target, not the evidence gates.
 - **Breaking release:** No package major. Stays on the 1.x runway (North Star invariant).
 
 ## Why this is a refactor, not an incident
@@ -35,14 +36,18 @@ failure. The remedy is a structural change to the hook contract, so it is record
    and prompt grammars. Explicit validators govern claims, never navigation. See
    [Readiness is a gate](../learnings/cards/readiness-is-a-gate.md) and
    [PM001/LEARN003](../postmortems/PM001_no-readiness-gate.md#learnings).
-2. **Spec Kit 1.5.x baseline** in commands layout (agents keep their frontmatter). Prompt shims are
-   retired. A portable skills tier follows later.
+2. **Spec Kit 1.5.1 baseline** in commands layout. Spec Kit generates the prompt shims; ELK does
+   not maintain a second copy of their logic. Hosts that ignore `handoffs` use the agent names
+   in the body. A portable skills tier follows later.
 3. **Compose, don't re-implement.** Use Spec Kit lifecycle commands (`extension update`, `integration
-   upgrade`, bundles) where they are equivalent. Overlay stays, slimmed to private install and git exclude.
+   upgrade`, bundles) where they are equivalent. Keep private installation, Git protection
+   and recovery local. Use native bug, assessment and feature processes with one approved writer.
 4. **Keep every command** (owner decision). Optional later decision: retire 04 in favour of core
    `implement`, and 11–13 in favour of platform review automation.
-5. **Acceptance:** overlay-install ELK into a real repository (AgentSkills) and drive every stage from
-   a handoff document in Copilot Agent Host.
+5. **Acceptance:** first verify disposable hosts. The owner then installs the private overlay in
+   AgentSkills and requests the separate handoff trial. A complaint is sufficient for 20;
+   the user declares mitigation. Stage 22 needs its own passing check and a verified retest
+   of the complaint. Whole-product readiness remains a separate release decision.
 6. **Harness-light by design, mainstream-aware.** ELK adds only what a capable model can't reliably supply
    itself: durable text-file memory, deterministic verification (tests, SEK/Z3), and explicit owner
    decisions. Stage contracts keep a thin core (**Goal, Verification, Memory**). Detailed procedure moves

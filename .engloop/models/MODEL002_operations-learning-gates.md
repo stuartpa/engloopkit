@@ -8,14 +8,14 @@
 
 ## Purpose
 
-Prove that the dominant long-running ELK cycle cannot enter Incident without current
-direction/learning context, cannot complete Postmortem without validated pyramid
-disposition/provenance, and cannot enter Repair without current Rule-ID/executable-gate
-acceptance.
+The 1.21 revision models **evidence acceptance**, not permission to enter an agent.
+A report can interrupt delivery before readiness or even before initial setup. It
+does not establish mitigation. Completion of a PM still requires a selected incident
+and consultation. Routing a permanent repair requires a current Rule-ID/gate contract.
 
 ## Operations state
 
-- delivery/readiness cursor and incident active/stabilized state;
+- delivery and interrupted setup cursors, explicit incident mitigation;
 - `DirectionConsulted` and `LearningsConsulted`;
 - `PostmortemLearningValidated` and `RepairLearningValidated`;
 - learning refresh/repair demand plus direction/architecture branches.
@@ -24,6 +24,7 @@ acceptance.
 
 - `Loop.ConsultDirection`
 - `Loop.ConsultLearnings`
+- `Loop.Mitigate`
 - `Loop.ValidatePostmortemLearning`
 - `Loop.ValidateRepairLearning`
 
@@ -33,14 +34,19 @@ validation outside its legal lifecycle context.
 
 ## Stage guards
 
-- `Incident` requires actual demand, ready/incident context, direction consultation, and
-  relevant learning consultation or an explicit deferral represented by that accepted
-  evidence action.
-- `Postmortem` requires stabilized selected incidents plus direction, pyramid consultation,
+- `Incident` requires demand. `incident-missing-demand` records the illegal `false`
+  argument even in states where `true` is enabled. It resets previous PM authority.
+- `Mitigate` records the user's decision only for an active, unmitigated incident.
+- `Postmortem` completion requires a mitigated or technically stabilized selection plus direction, pyramid consultation,
   and passing PM learning validation.
 - `Repair` requires a concrete repair item plus passing current Rule-ID/gate acceptance.
 
 ## Granularity
+
+See [observable behavior](../learnings/cards/model-observable-behavior.md)
+([PM003/LEARN001-002](../postmortems/PM003_selfmodel-behavior-granularity.md#learnings))
+and [adequate models](../learnings/cards/adequate-models-prove-rejection.md)
+([PM004/LEARN001-003](../postmortems/PM004_selfmodel-negative-conformance-and-richness.md#learnings)).
 
 This is behavior-level modelling of the end-to-end operations cycle. Markdown parsing,
 hash algorithms, and individual validator branches receive direct tests; the model proves

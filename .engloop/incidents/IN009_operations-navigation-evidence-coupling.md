@@ -3,11 +3,17 @@
 - **Recorded:** 2026-09-06; exact onset and elapsed duration not established.
 - **Reported by:** EngLoopKit maintainer, HANDOFF012/013 repair request.
 - **Affected:** EngLoopKit Stage20/21/22 operations hooks, agent guidance, and command-surface validation.
-- **Status:** MITIGATING — source/docs repairs implemented; scoped compatibility verified; release blocked by unresolved whole-product readiness.
+- **Status:** MITIGATING — see the 1.21 reassessment. No user mitigation declaration recorded.
 - **Cause class:** navigation/evidence coupling; source/installed contract mismatch.
 - **Postmortem:** [PM005](../postmortems/PM005_navigation-is-not-evidence-acceptance.md), ANALYZED, not closed.
 
 ## Symptom and scope
+
+**1.21 reassessment.** [ARCH012](../architecture/ARCH012_no-agent-hooks-explicit-validators.md)
+removes the hooks rather than adding more accepted prompt forms. Release readiness
+is no longer an incident prerequisite. The original report still needs a recorded
+mitigation decision or stability evidence; release authorization does not imply either.
+The earlier release observations below are historical.
 
 The maintainer reported recovery blocked by lifecycle failures, missing internal scope,
 and entry/surface assumptions. Stage21 guidance required scope markers before any tool

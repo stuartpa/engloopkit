@@ -1,8 +1,7 @@
-# EngLoopKit v1.8 document standards
+# EngLoopKit document standards
 
 **Workflow generation:** Ordered EngLoop v2.
-**Product SemVer:** EngLoopKit remains on the **1.x** line; this workflow ships as
-v1.19.0. “v2” describes the workflow generation, not a v2.0 release.
+**Product SemVer:** EngLoopKit remains on the **1.x** line. “v2” describes the workflow generation, not a v2.0 release.
 
 Durable workflow memory lives in exactly one tracked hidden root:
 
@@ -18,7 +17,7 @@ rather than choosing or merging an alternate root.
 
 An explicit `engloopkit overlay install --mode overlay` creates this same process root
 as **local-only** state. It writes local `.git/info/exclude` rules and ELK-owned local
-Git hooks before creating managed files; it never edits tracked `.gitignore` or product
+Git guards; it never edits tracked `.gitignore` or product
 files. Overlay state is recorded in `.engloop-overlay/manifest.json` and can be packed
 to a plain, hash-verified ZIP outside the repository. No secrets belong in an overlay
 archive.
@@ -41,7 +40,7 @@ use `<PREFIX><NNN>_<short-title>.md`; handoffs and Happy Minutes use
 | `MODEL` | 05 Model | `.engloop/models/` | Independent stateful vertical behavior model. |
 | `CORD` | 06 Explore | `.engloop/cord/` | Bounded exploration/generation evidence. |
 | `COV` | 07 / 08 | `.engloop/coverage/` | Stage 07 functional evidence or Stage 08 whole-product readiness inventory. |
-| `IN` | 20 Incident | `.engloop/incidents/` | Actual operating disruption, timeline, and local mitigations. |
+| `IN` | 20 Incident | `.engloop/incidents/` | User-raised concern or disruption, impact, timeline, and mitigation decision. |
 | `PM` | 21 Postmortem | `.engloop/postmortems/` | Analysis of deliberately selected incident sets. |
 | `HAPPY` | 23 Happy Minute | `.engloop/happy-minutes/` | A gratitude-first record of a wonderful outcome and readily available live/repository context. |
 | `REFACT` | 40 Refactor Plan | `.engloop/refactors/` | One user-confirmed, North-Star-/architecture-aligned plan or `none-this-cycle`; Stage 04 implements its slices. |
@@ -62,7 +61,7 @@ single-word lifecycle command identities are not renamed merely to force a compo
 |---|---|---|
 | `MIT` | `IN` | Temporary stabilization action; never a permanent repair. |
 | `LEARN` | `PM` | Accepted source learning retained with postmortem provenance. |
-| `RPI` | `PM` | Concrete permanent repair item; must traverse 04 and applicable 05–08 gates. |
+| `RPI` | `PM` | Concrete repair item; close on its own passing check and verified complaint retest. |
 
 ## Root direction and learning memory
 

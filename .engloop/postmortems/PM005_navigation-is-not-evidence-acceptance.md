@@ -2,11 +2,19 @@
 
 - **Recorded:** 2026-09-06; onset/duration not established, no synthetic timestamps.
 - **Covers incident:** [IN009](../incidents/IN009_operations-navigation-evidence-coupling.md), HANDOFF012/013 report identifiers.
-- **Status:** ANALYZED — source/documentation repairs implemented; scoped compatibility verified; release blocked by unresolved whole-product readiness.
+- **Status:** ANALYZED — reassessed under ARCH012. Earlier release observations below are historical.
 - **Closure:** OPEN. No stabilization, validated PM completion, repair acceptance, readiness, or release PASS is claimed.
 - **Authority:** Maintainer explicitly authorized PM repair and a new release on 2026-09-07, conditional on required checks. This is not an authorization to waive readiness or claim repair closure.
 
 ## Factual chronology
+
+**1.21 reassessment.** The hook binder and lifecycle gates are retired, including
+the operations dispatch referenced below. The current [navigation decision](../architecture/ARCH012_no-agent-hooks-explicit-validators.md)
+and [generated proof](../cord/CORD002_operations-learning-conformance.md) separate
+incident capture, explicit mitigation and PM acceptance. Tests cover overlapping
+reports and a verified correction without a readiness record. The historical items
+below do not carry accepted executable routes or a verified complaint retest.
+Keep them open instead of treating a release or the new test suite as their receipt.
 
 | Sequence | Observation / action | Evidence boundary |
 |---|---|---|

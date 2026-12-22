@@ -11,8 +11,8 @@
       "sha256": "",
       "repository": "https://github.com/stuartpa/engloopkit",
       "homepage": "https://github.com/stuartpa/engloopkit",
-      "documentation": "https://github.com/stuartpa/engloopkit/blob/main/README.md",
-      "changelog": "https://github.com/stuartpa/engloopkit/blob/main/CHANGELOG.md",
+      "documentation": "https://github.com/stuartpa/engloopkit/blob/v1.21.0/README.md",
+      "changelog": "https://github.com/stuartpa/engloopkit/blob/v1.21.0/CHANGELOG.md",
       "license": "MIT",
       "requires": {
         "speckit_version": ">=1.5.1,<2",

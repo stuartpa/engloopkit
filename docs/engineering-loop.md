@@ -1,13 +1,14 @@
 # The ordered EngLoop workflow
 
 **Workflow generation:** Ordered EngLoop v2.
-**Product versioning:** EngLoopKit remains on the **1.x** line; the ordered workflow
-ships in v1.7.0 and the current complete review-campaign, command-root/navigation repair, upgrade-contract repair, active-chat postmortem, and distinct refactor-plan/refactor workflow in v1.19.0. “v2” is not a v2.0 product release.
+**Product versioning:** Ordered EngLoop v2 names the workflow generation, not the
+package major. EngLoopKit 1.21.0 keeps the **1.x** release line.
 
 EngLoopKit has independently invoked lifecycle, positive-history, and local utility lanes.
 Command ordinals give the picker a
 predictable order; they do **not** schedule work automatically. Every accepted stage is
-an evidence-gated transition, not a narrated claim.
+an evidence-gated transition, not a narrated claim. The user can always select a
+different agent. Hosts that ignore `handoffs` can use the agent names in the body.
 
 ## Delivery, readiness, and review: 01–13
 

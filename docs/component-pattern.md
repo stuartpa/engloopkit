@@ -65,7 +65,7 @@ This is recursive — EngLoopKit applies it to **itself** and to **every reposit
 - **Stage 03 · Architect** (`/speckit.engloop.03-architect`) **establishes and enforces** the
   boundary: it classifies existing code into vertical vs components, creates the language-
   appropriate `components/` folder, records the boundary as a governed architecture rule
-  (an `ARC` that architecture-guard enforces), and files any non-vertical code still sitting
+  (an `ARCH` record with the project's executable check), and files non-vertical code still sitting
   in the vertical as refactor tasks.
 - **Stage 40 · Refactor Plan** (`/speckit.engloop.40-refactor-plan`) works with the user
   to inspect the North Star, applicable architecture decisions, and code boundaries; it

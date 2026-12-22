@@ -21,8 +21,8 @@ central CI policy to lean on. For them, ELK *is* the software factory, kept enti
 their own repository: plain-text process memory, deterministic local gates, and the coding
 agent they already use (VS Code, Copilot CLI/Agent Host, cloud agents, and other
 skills-capable agents). The bet: drive quality with deterministic engines (SEK/Z3
-exploration, tests, architecture checks) instead of LLM loops, and use lightweight flows
-(tinyspec) for small work — so tokens are spent only on irreducible judgement.
+exploration, tests, architecture checks) instead of LLM loops. Use Spec Kit's native
+bug, idea and feature processes rather than pushing every change through a full specification.
 
 ELK stays **harness-light** for frontier models while still serving the mainstream:
 *engineer at the frontier, deliver to the mainstream*. It adds only what a capable model
@@ -45,7 +45,7 @@ the model now does well, ELK composes or deletes rather than re-implements.
   needs the specific gate and a successful retest, not whole-product readiness.
 - Systems behavior comes from explicit generic contracts, never workload-shape heuristics.
 - Final-vocabulary records are monotonic; root Northstar/Learnings stay living; numbered
-  process memory lives only under tracked `.engloop/`, as plain Markdown found by search.
+  process memory lives under `.engloop/` (private in overlay mode), as plain Markdown found by search.
 - Components remain domain-free and dependencies point from the vertical to components.
 - EngLoopKit remains on the 1.x maturity runway until a maintainer explicitly
   authorizes 2.x; internal workflow-generation labels never imply a package major.
@@ -83,8 +83,8 @@ delete-before-unit-test disposition, computed readiness, and strict operations.
 
 - EngLoopKit owns its bundle, extension, contracts, reusable components, and verified core.
 - Spec Kit owns its host/workflow, extension lifecycle, and per-harness rendering; the agent
-  harness owns sessions, permissions, and navigation. Architecture Guard, tinyspec, and SEK
-  remain composed capabilities with their own contracts.
+  harness owns sessions, permissions, and navigation. SEK owns model-based testing.
+  Project-specific architecture checks belong to the project, not the bundle.
 - Consumer application semantics stay in each consumer's model, configuration, and tests.
 
 ## Unresolved direction questions
