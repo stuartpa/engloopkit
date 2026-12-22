@@ -2,16 +2,8 @@
 name: speckit.engloop.06-explore
 description: Explore model scenarios, regenerate deterministic suites, and capture CORD evidence.
 argument-hint: "[exploration scenario set]"
-target: vscode
 user-invocable: true
 disable-model-invocation: true
-tools: [read, search, edit, execute]
-agents: []
-hooks:
-  SessionStart:
-    - type: command
-      command: dotnet tool run engloopkit validate agent-entry --stage speckit.engloop.06-explore --root .
-      timeout: 30
 handoffs:
   - label: Repair model deficiency
     agent: speckit.engloop.05-model
@@ -23,57 +15,23 @@ handoffs:
     send: false
 ---
 
-## User Input
+User input: $ARGUMENTS
 
-```text
-$ARGUMENTS
-```
+## Goal
 
-## Artifact root
+Explore the agreed scope with the installed SEK tool and skills. Build fresh binaries,
+validate, explore, check acceptance and generate against the actual binding. Keep direct
+rejection machines distinct from scenario slices. Register private outputs before creation.
+Reject incomplete, empty, stale or unexpectedly bounded results; never edit generated tests.
 
-Use exactly `.engloop/` with config at `.engloop/config.json`.
+## Verification
 
-## Loop definition
+generated suites are fresh, exploration is bounded, and ELK's required legal and model-derived rejection evidence is present.
 
-- **Trigger:** current accepted model exists.
-- **Goal:** bounded exploration and generated suite refresh.
-- **Actions:** load the installed SEK product skills, explicitly register generated
-  destinations, run SEK exploration/generation, and persist CORD evidence.
-- **Verification:** generated suites are fresh, exploration is bounded, and ELK's required
-  legal and model-derived rejection evidence is present.
-- **Memory:** `.engloop/cord/` and generated test destination.
+## Memory
 
-Run before any action:
+`.engloop/cord/` and generated test destination.
 
-`dotnet tool run engloopkit validate agent-entry --stage speckit.engloop.06-explore --root .`
-
-## SEK product dependency
-
-SEK owns its language, binding, and generation guidance. Load the installed
-`.specify/extensions/sek/skills/sek-cord-authoring/SKILL.md` and
-`.specify/extensions/sek/skills/using-sek-to-generate-tests/SKILL.md`; if either is absent, stop and require the SEK
-extension. Do not copy SEK documentation into ELK.
-Use the root-local native `net10.0` SEK tool and generated test projects.
-The baseline is v0.1.3; a relevant repair may instead use only the exact hash-bound
-numeric identity authorized by [Stage 22's structured supplement](/extensions/engloopkit/commands/speckit.engloop.22-repair.md#structured-proof-supplement).
-Follow SEK's skills for COMPLETE artifacts and explicit validated `test`/`generate`
-checkpoint reuse. Legal slices do not replace direct scoped model-derived rejection evidence.
-
-## Overlay ownership
-
-When `.engloop/config.json` has `overlayMode: true`, register every generated destination
-outside `.engloop/` **before generation**:
-
-`dotnet tool run engloopkit -- overlay register --root . --file <generated-file>`
-
-Use `--directory <generated-directory>` when the generator owns a whole output tree.
-Registration is explicit and must precede generation; do not guess ownership from CORD
-field names or application layout.
-
-## Done when
-
-- [ ] Installed SEK product skills governed exploration and generation
-- [ ] Exploration evidence is fresh and bounded
-- [ ] Required legal and model-derived rejection evidence is verified
-- [ ] Every overlay-local generated destination is explicitly registered and ignored
-- [ ] Generated suite is regenerated deterministically
+Search `.engloop/` explicitly, including ignored files. Use its numbering registry for new records.
+Read `.specify/extensions/engloop/references/06.md` for procedure and examples
+(in ELK source: `extensions/engloopkit/references/06.md`).

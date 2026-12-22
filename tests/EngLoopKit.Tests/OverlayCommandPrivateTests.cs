@@ -81,7 +81,8 @@ public sealed class OverlayCommandPrivateTests : IDisposable
         Invoke<object?>("InstallHook", _root, "pre-commit", "staged", "clean");
         var hook = File.ReadAllText(Path.Combine(_root, ".git", "hooks", "pre-commit"));
         Assert.Contains("ELK_OVERLAY_HOOK", hook);
-        Assert.Contains("--mode staged", hook);
+        Assert.Contains("git diff --cached", hook);
+        Assert.DoesNotContain("dotnet", hook);
     }
 
     [Fact]
@@ -325,6 +326,12 @@ public sealed class OverlayCommandPrivateTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_root, ".specify", "extensions"));
         File.WriteAllText(Path.Combine(_root, ".specify", "extensions", ".registry"), "tracked");
         RunGit("add", "-f", ".specify/extensions/.registry");
+        var metadata = Path.Combine(_root, ".specify", "integration.json");
+        File.WriteAllText(metadata, """{"default_integration":"copilot","integration_settings":{"copilot":{"invoke_separator":"-"}}}""");
+        var error = Assert.Throws<InvalidOperationException>(() => Invoke<object?>("PreflightInstall", _root, "coexist"));
+        Assert.Contains("overlay-requires-copilot-commands-layout", error.Message);
+        Assert.False(File.Exists(Path.Combine(_root, ".config", "dotnet-tools.json")));
+        File.WriteAllText(metadata, """{"default_integration":"copilot","integration_settings":{"copilot":{"invoke_separator":"."}}}""");
         Invoke<object?>("PreflightInstall", _root, "coexist");
         RunGit("reset", "--", ".specify/extensions/.registry");
 
@@ -433,7 +440,7 @@ public sealed class OverlayCommandPrivateTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => Invoke<object?>("WriteExcludeWithoutManagedBlock", exclude, "unrelated\n"));
         Assert.Throws<InvalidOperationException>(() => Invoke<object?>("WriteExcludeWithoutManagedBlock", exclude, "# >>> ELK_OVERLAY_MANAGED >>>\nmissing-end\n"));
         Invoke<object?>("WriteExcludeWithoutManagedBlock", exclude, "before\n# >>> ELK_OVERLAY_MANAGED >>>\n/owned/\n# <<< ELK_OVERLAY_MANAGED <<<\nafter\n");
-        Assert.Equal("before" + Environment.NewLine + "after" + Environment.NewLine, File.ReadAllText(exclude));
+        Assert.Equal("before\nafter\n", File.ReadAllText(exclude));
 
         var hooks = Path.Combine(_root, ".git", "hooks");
         File.WriteAllText(Path.Combine(hooks, "pre-commit"), "foreign");

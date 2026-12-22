@@ -24,15 +24,11 @@
         "name",
         "description",
         "argument-hint",
-        "target",
         "user-invocable",
-        "disable-model-invocation",
-        "tools",
-        "agents",
-        "hooks"
+        "disable-model-invocation"
       ]
     },
-    "agentRequiredAbsences": { "const": ["infer", "model"] },
+    "agentRequiredAbsences": { "const": ["infer", "model", "hooks", "target", "tools", "agents"] },
     "promptRequiredFields": { "const": ["agent"] },
     "promptRequiredAbsences": { "const": ["tools"] },
     "handoffRequiredFields": { "const": ["label", "agent", "prompt", "send"] },

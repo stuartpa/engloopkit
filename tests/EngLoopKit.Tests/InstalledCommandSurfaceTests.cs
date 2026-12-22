@@ -302,12 +302,12 @@ public sealed class InstalledCommandSurfaceTests : IDisposable
     }
 
     [Fact]
-    public void Stage10_stillRequiresReadinessWhileStage20DoesNot()
+    public void Stage10_andStage20_canStartWithoutReadiness()
     {
         CreateEntryRoot();
         var review = Capture(() => ValidationCommands.ValidateAgentEntry(["--root", _root, "--stage", "speckit.engloop.10-codereview-prepare"]));
-        Assert.Equal(2, review.ExitCode);
-        Assert.Contains("missing-current-readiness", review.Error, StringComparison.Ordinal);
+        Assert.Equal(0, review.ExitCode);
+        Assert.Equal(2, ValidationCommands.ExecuteReadiness(["status", "--root", _root]));
         Assert.Equal(0, ValidationCommands.ValidateAgentEntry(["--root", _root, "--stage", "speckit.engloop.20-incident"]));
     }
 

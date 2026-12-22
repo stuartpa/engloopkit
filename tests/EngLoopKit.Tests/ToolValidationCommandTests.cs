@@ -58,7 +58,7 @@ public sealed class ToolValidationCommandTests : IDisposable
 
         File.WriteAllText(configPath, valid.Replace("\"status\": \"proven\"", "\"status\": \"unproven\"", StringComparison.Ordinal));
         Assert.Equal(2, ValidationCommands.ValidateAgentEntry(["--stage", "speckit.engloop.09-debugger-walk-thru", "--root", _fixture]));
-        Assert.Equal(2, ValidationCommands.ValidateAgentEntry(["--stage", "speckit.engloop.10-codereview-prepare", "--root", _fixture]));
+        Assert.Equal(2, ValidationCommands.ExecuteReadiness(["status", "--root", _fixture]));
         Assert.Equal(0, ValidationCommands.ValidateAgentEntry(["--stage", "speckit.engloop.30-token-efficiency-analyze", "--root", _fixture]));
         Assert.Equal(0, ValidationCommands.ValidateAgentEntry(["--stage", "speckit.engloop.31-token-efficiency-implement", "--root", _fixture]));
         Assert.Equal(0, ValidationCommands.ValidateAgentEntry(["--stage", "speckit.engloop.50-handoff-create", "--root", _fixture]));
@@ -81,7 +81,7 @@ public sealed class ToolValidationCommandTests : IDisposable
     }
 
     [Fact]
-    public void DebuggerEntry_requiresRunway_whileReviewRequiresOnlyCurrentReadiness()
+    public void ReadinessStatus_requiresExactCurrentEvidenceIndependentOfAgentEntry()
     {
         CreateCanonicalFixture(modulePath: "module.csproj");
         File.WriteAllText(Path.Combine(_fixture, "module.csproj"), "<Project />");
@@ -92,7 +92,7 @@ public sealed class ToolValidationCommandTests : IDisposable
         RunGit("commit", "-m", "fixture");
 
         Assert.Equal(0, ValidationCommands.ValidateAgentEntry(["--stage", "speckit.engloop.09-debugger-walk-thru", "--root", _fixture]));
-        Assert.Equal(2, ValidationCommands.ValidateAgentEntry(["--stage", "speckit.engloop.10-codereview-prepare", "--root", _fixture]));
+        Assert.Equal(2, ValidationCommands.ExecuteReadiness(["status", "--root", _fixture]));
 
         Assert.Equal(1, ValidationCommands.ExecuteReadiness([]));
         Assert.Equal(1, ValidationCommands.ExecuteReadiness(["emit", "--root", _fixture, "--verdict", "fail", "--evidence", ".engloop/coverage/COV001_readiness.json"]));
@@ -104,24 +104,24 @@ public sealed class ToolValidationCommandTests : IDisposable
         WriteReadinessEvidence(evidencePath);
         Assert.Equal(0, ValidationCommands.ExecuteReadiness(["emit", "--root", _fixture, "--verdict", "pass", "--evidence", evidenceRelative]));
         Assert.True(File.Exists(Path.Combine(_fixture, ".engloop", "readiness", "current.json")));
-        Assert.Equal(0, ValidationCommands.ValidateAgentEntry(["--stage", "speckit.engloop.10-codereview-prepare", "--root", _fixture]));
+        Assert.Equal(0, ValidationCommands.ExecuteReadiness(["status", "--root", _fixture]));
         Assert.Equal(0, ValidationCommands.ValidateAgentEntry(["--stage", "speckit.engloop.20-incident", "--root", _fixture]));
 
         File.AppendAllText(evidencePath, "changed\n");
-        Assert.Equal(2, ValidationCommands.ValidateAgentEntry(["--stage", "speckit.engloop.10-codereview-prepare", "--root", _fixture]));
+        Assert.Equal(2, ValidationCommands.ExecuteReadiness(["status", "--root", _fixture]));
         WriteReadinessEvidence(evidencePath);
         Assert.Equal(0, ValidationCommands.ExecuteReadiness(["emit", "--root", _fixture, "--verdict", "pass", "--evidence", evidenceRelative]));
-        Assert.Equal(0, ValidationCommands.ValidateAgentEntry(["--stage", "speckit.engloop.10-codereview-prepare", "--root", _fixture]));
+        Assert.Equal(0, ValidationCommands.ExecuteReadiness(["status", "--root", _fixture]));
 
         var directory = Path.Combine(_fixture, ".engloop", "debugger-walkthroughs");
         Directory.CreateDirectory(directory);
         File.WriteAllText(Path.Combine(directory, "DBG001_incomplete.md"), "# incomplete\n- **Status:** BLOCKED\n- [ ] pending\n");
-        Assert.Equal(0, ValidationCommands.ValidateAgentEntry(["--stage", "speckit.engloop.10-codereview-prepare", "--root", _fixture]));
+        Assert.Equal(0, ValidationCommands.ExecuteReadiness(["status", "--root", _fixture]));
 
         File.WriteAllText(Path.Combine(_fixture, "new-product-change.txt"), "new head");
         RunGit("add", "new-product-change.txt");
         RunGit("commit", "-m", "new head");
-        Assert.Equal(2, ValidationCommands.ValidateAgentEntry(["--stage", "speckit.engloop.10-codereview-prepare", "--root", _fixture]));
+        Assert.Equal(2, ValidationCommands.ExecuteReadiness(["status", "--root", _fixture]));
         Assert.Equal(0, ValidationCommands.ValidateAgentEntry(["--stage", "speckit.engloop.09-debugger-walk-thru", "--root", _fixture]));
     }
 
@@ -168,11 +168,11 @@ public sealed class ToolValidationCommandTests : IDisposable
             var changed = JsonNode.Parse(original.ToJsonString())!.AsObject();
             mutate(changed);
             File.WriteAllText(recordPath, changed.ToJsonString());
-            Assert.Equal(2, ValidationCommands.ValidateAgentEntry(["--stage", "speckit.engloop.10-codereview-prepare", "--root", _fixture]));
+            Assert.Equal(2, ValidationCommands.ExecuteReadiness(["status", "--root", _fixture]));
         }
 
         File.WriteAllText(recordPath, "{");
-        Assert.Equal(2, ValidationCommands.ValidateAgentEntry(["--stage", "speckit.engloop.10-codereview-prepare", "--root", _fixture]));
+        Assert.Equal(2, ValidationCommands.ExecuteReadiness(["status", "--root", _fixture]));
         RejectMutation(record => record.Remove("schemaVersion"));
         RejectMutation(record => record["schemaVersion"] = "2.0");
         RejectMutation(record => record["stage"] = "07-validate");
@@ -187,7 +187,7 @@ public sealed class ToolValidationCommandTests : IDisposable
         RejectMutation(record => record["evidenceSha256"] = new string('0', 64));
         File.Delete(evidencePath);
         File.WriteAllText(recordPath, original.ToJsonString());
-        Assert.Equal(2, ValidationCommands.ValidateAgentEntry(["--stage", "speckit.engloop.10-codereview-prepare", "--root", _fixture]));
+        Assert.Equal(2, ValidationCommands.ExecuteReadiness(["status", "--root", _fixture]));
 
         WriteReadinessEvidence(evidencePath);
         var gitPath = Path.Combine(_fixture, ".git");

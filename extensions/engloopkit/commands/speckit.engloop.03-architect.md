@@ -2,16 +2,8 @@
 name: speckit.engloop.03-architect
 description: Derive and govern architecture from current direction and scaffold evidence.
 argument-hint: "[architecture scope or change request]"
-target: vscode
 user-invocable: true
 disable-model-invocation: true
-tools: [read, search, edit, execute, agent]
-agents: [Explore]
-hooks:
-  SessionStart:
-    - type: command
-      command: dotnet tool run engloopkit validate agent-entry --stage speckit.engloop.03-architect --root .
-      timeout: 30
 handoffs:
   - label: Start governed refactor
     agent: speckit.engloop.04-refactor
@@ -19,29 +11,22 @@ handoffs:
     send: false
 ---
 
-## User Input
+User input: $ARGUMENTS
 
-```text
-$ARGUMENTS
-```
+## Goal
 
-## Artifact root
+Use the working scaffold, current direction and accepted project rules to decide a boundary.
+Record the alternatives, trade-off, dependency direction and executable check in an ARCH record.
+Extract genuinely reusable components; keep product decisions in the vertical. Reuse the
+Spec Kit constitution and project checks. Do not invent a working check or install a new gate.
 
-Use exactly `.engloop/` with config at `.engloop/config.json`.
+## Verification
 
-## Loop definition
+architecture evidence passes and references current direction.
 
-- **Trigger:** Stage 02 runway proof is current.
-- **Goal:** governed architecture decision artifact(s).
-- **Actions:** evaluate boundaries, update architecture artifacts, run architecture checks.
-- **Verification:** architecture evidence passes and references current direction.
-- **Memory:** `.engloop/architecture/`.
+## Memory
 
-Run before any action:
+`.engloop/architecture/`.
 
-`dotnet tool run engloopkit validate agent-entry --stage speckit.engloop.03-architect --root .`
-
-## Done when
-
-- [ ] Architecture artifacts are updated and validated
-- [ ] Stage ownership and boundaries are explicit
+Search `.engloop/` explicitly, including ignored files. Use its numbering registry for new records.
+Use `.specify/extensions/engloop/references/spec-kit.md` for native bug, discovery and feature work.

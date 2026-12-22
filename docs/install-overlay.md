@@ -1,204 +1,107 @@
-# Install ELK as a private overlay
+# Private Copilot overlay
 
-Install EngLoopKit (ELK) into an existing Git repository without adding ELK state to
-ordinary commits or pushes.
+Use ELK inside an existing Git checkout without adding its process memory or tool
+files to the project. The target must be a normal Git repository with a commit and
+repository-local hooks, not a linked worktree. Use PowerShell 7, Git, the .NET 10
+runtime and a compatible SDK, and `specify --version` reporting `specify 1.5.1`.
+Run from a trusted ELK 1.21.0 checkout, not from inside the target.
 
-The installer is explicitly local-only:
+## Install and verify
 
-- It does not edit tracked `.gitignore` files.
-- It does not edit application/workload source files.
-- It writes only local Git excludes and ELK-owned local state.
-- The bootstrap tool manifest is outside the target repository.
-- The procedure verifies pinned release artifact hashes before installation.
-
-> Keep target-repository paths, origin URLs, and other workload-specific values in a
-> private operational runbook—not in this public document.
-
-## Prerequisites
-
-- Windows PowerShell 5.1 or PowerShell 7+
-- Git on `PATH`
-- .NET 10 SDK on `PATH`
-- An existing Git checkout selected at its repository root
-- Permission to create local files under `%LOCALAPPDATA%`
-
-## Bootstrap and install
+Review `git status --short` and record the initial state, including untracked
+files. Do not create a local tool manifest in the target first. A clean host has
+no `.specify`, `.github/agents`, `.github/prompts`, `.vscode/settings.json`,
+ELK root files or active Git hooks. Other instructions, skills, and untracked
+design inputs can stay. Spec Kit creates **workspace settings that auto-approve
+its PowerShell and Bash helpers**. Review the release and scripts before use.
 
 ```powershell
-$ErrorActionPreference = 'Stop'
-
-# Set this value in your private operational runbook.
-$targetRepositoryRoot = '<repository-root>'
-$elkVersion = '1.8.1'
-$bootstrapRoot = Join-Path $env:LOCALAPPDATA 'EngLoopKit\bootstrap\1.8.1'
-$releaseBase = 'https://github.com/stuartpa/engloopkit/releases/download/v1.8.1'
-
-$expected = @{
-    # Copy v1.8.1 release hashes here before execution.
-    'engloopkit.1.8.1.nupkg' = '<sha256-from-v1.8.1-release>'
-    'engloopkit-extension-1.8.1.zip' = '<sha256-from-v1.8.1-release>'
-}
-
-function Assert-Sha256 {
-    param([string]$Path, [string]$Expected)
-    $actual = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($actual -ne $Expected.ToLowerInvariant()) {
-        throw "SHA-256 mismatch for '$Path'. Expected $Expected; got $actual."
-    }
-}
-
-foreach ($command in 'git', 'dotnet') {
-    if (-not (Get-Command $command -ErrorAction SilentlyContinue)) {
-        throw "Required command is not available on PATH: $command"
-    }
-}
-
-if (-not (Test-Path -LiteralPath $targetRepositoryRoot -PathType Container)) {
-    throw "Target repository root does not exist: $targetRepositoryRoot"
-}
-
-$targetRepositoryRoot = (Resolve-Path -LiteralPath $targetRepositoryRoot).Path
-$gitRoot = (& git -C $targetRepositoryRoot rev-parse --show-toplevel).Trim()
-if ($LASTEXITCODE -ne 0) {
-    throw "Target is not a Git repository: $targetRepositoryRoot"
-}
-
-$gitRoot = (Resolve-Path -LiteralPath $gitRoot).Path
-if ($gitRoot.TrimEnd('\') -ine $targetRepositoryRoot.TrimEnd('\')) {
-    throw "The selected path must be the Git root. Selected '$targetRepositoryRoot'; Git root '$gitRoot'."
-}
-
-New-Item -ItemType Directory -Path $bootstrapRoot -Force | Out-Null
-$nupkg = Join-Path $bootstrapRoot 'engloopkit.1.8.1.nupkg'
-$extensionZip = Join-Path $bootstrapRoot 'engloopkit-extension-1.8.1.zip'
-
-Invoke-WebRequest "$releaseBase/engloopkit.1.8.1.nupkg" -OutFile $nupkg
-Invoke-WebRequest "$releaseBase/engloopkit-extension-1.8.1.zip" -OutFile $extensionZip
-
-Assert-Sha256 -Path $nupkg -Expected $expected['engloopkit.1.8.1.nupkg']
-Assert-Sha256 -Path $extensionZip -Expected $expected['engloopkit-extension-1.8.1.zip']
-
-# This manifest deliberately lives OUTSIDE the target repository.
-Push-Location $bootstrapRoot
-try {
-    if (-not (Test-Path -LiteralPath (Join-Path $bootstrapRoot '.config\dotnet-tools.json'))) {
-        dotnet new tool-manifest --force
-        if ($LASTEXITCODE -ne 0) { throw 'Could not create the private ELK bootstrap manifest.' }
-    }
-
-    dotnet tool install engloopkit --version $elkVersion --add-source $bootstrapRoot
-    if ($LASTEXITCODE -ne 0) {
-        dotnet tool update engloopkit --version $elkVersion --add-source $bootstrapRoot
-        if ($LASTEXITCODE -ne 0) { throw 'Could not install the pinned ELK version.' }
-    }
-
-    dotnet tool run engloopkit -- overlay install `
-        --mode overlay `
-        --host-mode clean `
-        --root $targetRepositoryRoot `
-        --tool-version $elkVersion `
-        --tool-nupkg $nupkg `
-        --extension-archive $extensionZip
-    if ($LASTEXITCODE -ne 0) { throw 'ELK overlay installation failed.' }
-}
-finally {
-    Pop-Location
-}
-
-Push-Location $targetRepositoryRoot
+$target = (Resolve-Path '<existing repository>').Path
+$installer = (Resolve-Path '.\extensions\engloopkit\scripts\Update-EngLoopKit.ps1').Path
+git -C $target status --short
+pwsh -NoProfile -File $installer -Root $target -InstallOverlay -WithProcesses
+if ($LASTEXITCODE) { throw 'Overlay install failed; check the diagnostic before retrying.' }
+Push-Location $target
 try {
     dotnet tool run engloopkit -- overlay verify --root . --mode all
-    if ($LASTEXITCODE -ne 0) { throw 'ELK overlay verification failed.' }
-    git check-ignore -v .config/dotnet-tools.json .engloop-overlay/manifest.json .engloop/config.json
-}
-finally {
-    Pop-Location
-}
+    if ($LASTEXITCODE) { throw 'Overlay verification failed.' }
+    dotnet tool run sek -- version
+    git status --short
+} finally { Pop-Location }
 ```
 
-The installer does not require operator-supplied IDs. It records the generic product
-identity `engloop-overlay` and derives a stable repository identity from the authoritative
-Git `origin` when present, otherwise from the immutable root commit. The derived identity
-is used for local archive matching; it is not an application/workload identity.
+Expect `OVERLAY_INSTALL_PASS`, `OVERLAY_VERIFY_PASS`, `sek 0.1.4` and the same Git
+status as before. The script obtains the latest stable GitHub release, verifies
+the ELK and SEK artifacts, runs the bootstrap tool outside the checkout, and
+installs both tools locally. `-WithProcesses` adds the bundled `bug` and `assess`
+extensions. Omit it for a smaller setup. Core spec-driven development is included.
 
-## Important boundary
+For a pinned offline install, use `-ReleaseDirectory <folder>` containing the exact
+release manifest, tool `.nupkg` and extension `.zip` from the same release. Verify
+the manifest digest against GitHub before use. `-SekAssets <folder>` accepts the
+three pinned SEK release files (`SpecExplorerKit.Tool.0.1.4.nupkg`,
+`SpecExplorerKit.Modeling.0.1.4.nupkg`, `spec-kit-sek.zip`); otherwise the installer
+fetches them from the published URLs. Keep these folders outside the target.
 
-Do not create a tool manifest in the target repository before running overlay install.
-The transaction creates the target-local manifest only after local Git exclusions are in
-place.
+### Existing host
 
-Normal Git hooks protect ordinary commit/push flows. Do not bypass them with
-`--no-verify` if you want overlay protection enforced.
+Use `-InstallOverlay -HostMode coexist` **without** `-WithProcesses` for an existing
+Spec Kit Copilot **commands** host. ELK does not switch a skills host or replace its
+settings. Existing hooks are chained and restored. Conflicting ELK, SEK, agent,
+root document or local manifest paths are errors; do not delete those files to get
+past preflight. Install optional processes separately only with the host owner's
+approval. Do not change integrations or options on someone else's behalf.
 
-## Register runtime-created local outputs
+## Work and recovery
 
-Overlay installation can only know its installation-time files. Before a workflow creates
-an additional local model or generated output outside `.engloop/`, register that exact
-path explicitly:
+Select `speckit.engloop.01-northstar` in a fresh Agent Host chat. For an incident,
+select `speckit.engloop.20-incident`, then 21 and 22. You may switch at any time.
+An ELK handoff carries evidence, not permission to implement. The user decides
+mitigation. See [process choices](../extensions/engloopkit/references/spec-kit.md).
+
+The manifest records private roots. Never put secrets in the overlay. It is
+**not encrypted**. Use explicit paths to search ignored `.engloop/` files.
+Register new private paths outside owned roots **before creating them**, never
+an entire shared directory, a tracked file or an existing handoff. For example:
 
 ```powershell
-dotnet tool run engloopkit -- overlay register --root . `
-    --directory <model-or-generated-directory> `
-    --file <generated-file>
+# Run in the target.
+dotnet tool run engloopkit -- overlay register --root . --directory specs/001-example
+dotnet tool run engloopkit -- overlay status --root .
+dotnet tool run engloopkit -- overlay pack --root . --output <new-private-zip-outside-repo>
+dotnet tool run engloopkit -- overlay verify --root . --mode all
 ```
 
-The command updates `.engloop-overlay/manifest.json` and the ELK block in
-`.git/info/exclude`, then verifies the path is untracked, absent from staged/history
-leakage, and locally ignored. It does not infer ownership from product names, module
-inventory entries, or repository layout. Unregistered product source remains trackable.
+`pack` checks Git protection and refreshes hashes after intentional edits. For an
+unexpected `overlay-manifest-file-mismatch`, inspect before packing; never hand-edit
+hashes. Git guards check staged paths and the actual refs being pushed without
+running .NET. They are not server policy and do not undo a leak.
 
-## Restore private managed content after install
+To move an archive, use the **matching released tool installed outside the new
+checkout**: `engloopkit overlay unpack --root <checkout> --input <zip>`. Origin
+and base revision must match. Never overlay an active installation. Check status,
+verify and resume from the restored records. Restore the prior checkout or
+archive if validation fails; do not discard the original.
 
-A fresh install records hashes for its initial managed files. If an operator intentionally
-restores older private content over a managed file (for example a living direction or
-local evidence), `overlay verify --mode all` must report
-`overlay-manifest-file-mismatch` until the restored state is explicitly checkpointed.
+For an existing 1.19.0 or 1.20.0 overlay, first pack it using its original tool,
+then run the **new** installer from outside without `-InstallOverlay`. `-CheckOnly`
+reports availability. Upgrade keeps the registered paths, records and prior hooks.
+Only the ELK-owned clean host uses native `specify integration upgrade copilot`.
+Local archives use `specify extension add --dev` after verification because
+`extension update` resolves catalog entries rather than pinned local bytes.
+On failure, verify the previous version and retain the backup.
 
-Use this order:
+## Remove
 
-1. Register any additional file/directory ownership **before** restoring that path.
-2. Restore the private managed files from the authoritative private backup.
-3. Run `overlay pack --root . --output <new-archive-outside-repository>`; the output must
-    not already exist.
-4. Run `overlay verify --root . --mode all` and require `OVERLAY_VERIFY_PASS`.
-
-`overlay register` changes ownership/excludes; it does not bless content hashes. `overlay
-pack` is the explicit hash-refresh checkpoint. Never hand-edit the manifest to suppress a
-mismatch.
-
-## Remove an overlay
-
-`overlay remove` derives deletion only from the manifest and requires the exact
-`REMOVE-OVERLAY:<repository-id>@<base-revision>` confirmation token. Registered directory
-contents are quarantined child-first before the empty root is deleted. Installation stores
-exact pre-install hook bytes (or an explicit absent marker) under overlay-owned state;
-removal restores those bytes atomically before reporting `OVERLAY_REMOVE_PASS`.
-
-Legacy overlays without authoritative hook-baseline metadata preserve an ambiguous
-existing ELK wrapper rather than silently deleting repository protection.
-
-## Existing agent directories or hooks
-
-ELK v1.8.1 adds an explicit coexistence contract for a repository that already owns a
-local Spec Kit host, agent directories, or local hooks. Replace `--host-mode clean` above
-with `--host-mode coexist` only when the target has a pre-existing local `.specify/`
-directory:
+Pack first. Inspect `overlay status` for every owned root including registered
+work, and review the local hook chain. Removal deletes those private files,
+including the incident history and the local tool manifest. Only after the owner
+has explicitly confirmed the exact repository and revision, run from the target:
 
 ```powershell
-dotnet tool run engloopkit -- overlay install `
-    --mode overlay `
-    --host-mode coexist `
-    --root $targetRepositoryRoot `
-    --tool-version $elkVersion `
-    --tool-nupkg $nupkg `
-    --extension-archive $extensionZip
+dotnet tool run engloopkit -- overlay remove --root . --confirm 'REMOVE-OVERLAY:<RepositoryId>@<BaseRevision>'
+git status --short
 ```
 
-Coexist mode preserves existing `.github/agents/` and `.github/prompts/` content
-byte-for-byte. ELK adds only exact `speckit.engloop.*` entries. An existing local hook is
-preserved as `*.elk-prior`; the ELK wrapper invokes it before ELK verification. Tracked
-SpecKit `.registry` and `extensions.yml` files are supported: ELK invokes SpecKit's
-supported extension materialization, then restores those repository-owned files
-byte-for-byte before success. Removal deletes only manifest-owned ELK paths and does not
-mutate a tracked host registry. Exact ELK name collisions still fail closed. Do not delete,
-rename, or manually merge existing host files.
+Require `OVERLAY_REMOVE_PASS`. Check that pre-existing files, excludes and hooks
+are unchanged. Neither pack nor removal rewrites repository history.

@@ -28,20 +28,9 @@ public sealed record IncidentEvidence(
     public bool HasMitigations => Mitigations.Count > 0;
 }
 
-public sealed record RepairLifecycle(
-    string RepairId,
-    bool SourceImplemented,
-    bool IncludedInReleaseArtifact,
-    bool AppliedToTarget,
-    bool TargetVerified,
-    bool ReadinessPassAtTarget)
+public sealed record RepairLifecycle(string RepairId, bool RuleGateVerified, bool OriginalSymptomVerified)
 {
-    public bool IsClosed =>
-        SourceImplemented
-        && IncludedInReleaseArtifact
-        && AppliedToTarget
-        && TargetVerified
-        && ReadinessPassAtTarget;
+    public bool IsClosed => RuleGateVerified && OriginalSymptomVerified;
 }
 
 public sealed record EngLoopConfiguration(
@@ -298,26 +287,6 @@ public static class Evidence
             return "closed";
         }
 
-        if (!lifecycle.SourceImplemented)
-        {
-            return "missing-source";
-        }
-
-        if (!lifecycle.IncludedInReleaseArtifact)
-        {
-            return "missing-release-artifact";
-        }
-
-        if (!lifecycle.AppliedToTarget)
-        {
-            return "missing-target-apply";
-        }
-
-        if (!lifecycle.TargetVerified)
-        {
-            return "missing-target-verification";
-        }
-
-        return "missing-current-readiness";
+        return lifecycle.RuleGateVerified ? "missing-complaint-retest" : "missing-repair-gate";
     }
 }

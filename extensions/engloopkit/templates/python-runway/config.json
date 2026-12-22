@@ -1,0 +1,7 @@
+{
+  "model": { "assembly": "Model/bin/Debug/net10.0/Model.dll", "type": "Example.Reservations" },
+  "cord": "Model",
+  "binding": { "assembly": "Binding/bin/Debug/net10.0/Binding.dll", "namespace": "Example.Binding" },
+  "proof": "proof.json",
+  "out": ".specexplorerkit/out"
+}

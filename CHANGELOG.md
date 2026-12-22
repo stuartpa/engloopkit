@@ -5,6 +5,31 @@ All notable changes to EngLoopKit are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [1.21.0] - 2026-12-22
+
+### Changed
+
+- **ELK ships no agent hooks** ([ARCH012](.engloop/architecture/ARCH012_no-agent-hooks-explicit-validators.md)).
+  Removed all 65 agent-scoped hook entries, `target: vscode` and fixed tool lists.
+  Direct stage selection does not depend on the host supporting handoff buttons.
+  Evidence gates are now explicit validators that each agent runs as its Verification
+  step; they block claims, never navigation. `validate agent-surfaces` rejects any `hooks`
+  field (`forbidden-agent-hooks`).
+- Stages 20–22 were rewritten as short Goal/Verification/Memory contracts that name their
+  validators (`incident-context`, `postmortem-learning`, `repair-learning`).
+- Stages 11–13 use the provider's own CLI or MCP server, a private queue file, and
+  in-chat author approval before any provider write, instead of hook-driven gates.
+- Stages 30–31 keep their read-only and approved-scope boundaries as contract text.
+- The .NET SDK pin moved to 10.0.405.
+- Spec Kit 1.5.1 renders the 29 agents from their command sources. Use the
+  commands layout for Copilot, plus optional native bug and assessment processes.
+- Record user-declared mitigation separately from technical stability. Close a repair
+  with its own passing gate and verified original complaint retest, independently
+  of a release. Preserve the direction and learnings consulted when work overlaps.
+- Private overlays include the numbering registry and pinned SEK 0.1.4 assets.
+  Lightweight Git guards no longer require a .NET process on each commit or push.
+  A Python example proves the pytest runway and real-process model-derived replay.
+
 ## [1.20.0] - 2026-12-22
 
 ### Fixed

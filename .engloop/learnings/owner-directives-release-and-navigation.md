@@ -3,7 +3,7 @@
 - **Recorded:** 2026-09-06
 - **Authority:** Explicit maintainer instruction in the current Stage 42 conversation.
 - **Scope:** ELK self-hosting and generic guidance for downstream products.
-- **Status:** Accepted owner requirements; implementation and postmortem repair remain open.
+- **Status:** Accepted owner requirements. Navigation is implemented by [ARCH012](../architecture/ARCH012_no-agent-hooks-explicit-validators.md): ELK ships no agent hooks, so no ELK surface can deny navigation. Release timing remains open.
 
 ## User direction
 

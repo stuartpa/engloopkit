@@ -1,0 +1,10 @@
+config Inventory
+{
+    action void Slots.Reserve();
+    action void Slots.Release();
+}
+
+machine Reservations() : Inventory
+{
+    construct model program from Inventory
+}

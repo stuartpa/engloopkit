@@ -14,20 +14,9 @@ public enum DeliveryCursor
     Ready,
 }
 
-public sealed record RepairObligation(
-    string Id,
-    bool SourceImplemented,
-    bool ReleaseArtifactBuilt,
-    bool TargetVerified,
-    bool Closed,
-    bool RuleGateVerified)
+public sealed record RepairObligation(string Id, bool Closed = false)
 {
-    public bool CanClose(EngineeringLoopState state)
-        => SourceImplemented
-           && ReleaseArtifactBuilt
-           && TargetVerified
-           && RuleGateVerified
-           && state.HasCurrentReadinessPass();
+    public bool CanClose(RepairLifecycle evidence) => evidence.RepairId == Id && evidence.IsClosed;
 }
 
 public sealed record ReadinessEvidence(bool Passed, string ProductRevision, DateTimeOffset CapturedAtUtc);
@@ -50,6 +39,7 @@ public sealed record EngineeringLoopState(
 {
     /// <summary>Stage 20 has captured verified stabilization evidence for the active incident set.</summary>
     public bool IncidentStabilized { get; init; }
+    public bool IncidentMitigated { get; init; }
 
     /// <summary>Stage 40 selected work that changes the living Northstar.</summary>
     public bool DirectionChangePending { get; init; }

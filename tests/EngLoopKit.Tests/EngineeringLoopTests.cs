@@ -135,27 +135,37 @@ public sealed class EngineeringLoopTests
     }
 
     [Fact]
-    public void OperationsBeforeReadiness_rejects()
+    public void IncidentBeforeReadiness_doesNotImplyMitigation()
     {
-        var state = StateAtValidated();
-        var result = EngineeringLoop.Evaluate(state, Stage.Incident, new TransitionEvidence(IncidentDemand: true));
-        RejectsWithoutMutation(state, result, TransitionReasons.MissingCurrentReadiness);
+        var incident = Accept(EngineeringLoopState.Initial, Stage.Incident, new TransitionEvidence(IncidentDemand: true));
+        Assert.False(incident.IncidentStabilized);
+        Assert.False(incident.IncidentMitigated);
+        var mitigated = Accept(incident, Stage.Incident, new TransitionEvidence(IncidentDemand: true, IncidentMitigated: true));
+        Assert.False(mitigated.IncidentStabilized);
+        var pm = Accept(mitigated, Stage.Postmortem, new TransitionEvidence(SelectedIncidentSet: true, DirectionConsulted: true,
+            LearningContextConsidered: true, PostmortemLearningGatePass: true, RepairItemDemand: true));
+        Assert.False(pm.HasCurrentReadinessPass());
+        var repair = Accept(pm, Stage.Repair, new TransitionEvidence(RepairItemDemand: true, RepairLearningContractCurrent: true));
+        var next = Accept(repair, Stage.Incident, new TransitionEvidence(IncidentDemand: true));
+        Assert.True(next.HasOpenRepairObligation());
+        Assert.False(next.SelectedIncidentSet);
+        Assert.False(next.IncidentMitigated);
     }
 
     [Fact]
-    public void StaleReadiness_rejects()
+    public void StaleReadiness_doesNotPreventIncidentCapture()
     {
         var state = ReadyState() with
         {
             ProductRevision = "2",
             Readiness = new ReadinessEvidence(true, "1", DateTimeOffset.UtcNow),
         };
-        var result = EngineeringLoop.Evaluate(state, Stage.Incident, new TransitionEvidence(IncidentDemand: true));
-        RejectsWithoutMutation(state, result, TransitionReasons.StaleReadiness);
+        var result = Accept(state, Stage.Incident, new TransitionEvidence(IncidentDemand: true));
+        Assert.False(result.HasCurrentReadinessPass());
     }
 
     [Fact]
-    public void Incident_allowsRepeatedDemandButNotAfterDeliveryInvalidation()
+    public void Incident_allowsRepeatedDemandAndCaptureAfterDeliveryInvalidation()
     {
         var ready = ReadyState();
         var first = Accept(ready, Stage.Incident, new TransitionEvidence(IncidentDemand: true, IncidentStabilized: false, DirectionConsulted: true, LearningContextConsidered: true));
@@ -164,7 +174,7 @@ public sealed class EngineeringLoopTests
 
         var invalidated = Accept(ready, Stage.RefactorScan, new TransitionEvidence(StewardshipCapacity: true, DirectionChange: true));
         var northstar = Accept(invalidated, Stage.Northstar, new TransitionEvidence(NorthstarComplete: true));
-        RejectsWithoutMutation(northstar, EngineeringLoop.Evaluate(northstar, Stage.Incident, new TransitionEvidence(IncidentDemand: true)), TransitionReasons.MissingCurrentReadiness);
+        Assert.True(Accept(northstar, Stage.Incident, new TransitionEvidence(IncidentDemand: true)).IncidentDemandActive);
     }
 
     [Fact]
@@ -186,7 +196,7 @@ public sealed class EngineeringLoopTests
         var state = ReadyState() with
         {
             LastAcceptedStage = Stage.Repair,
-            RepairObligations = [new RepairObligation("RPI-001", false, false, false, false, false)],
+            RepairObligations = [new RepairObligation("RPI-001")],
         };
         var result = EngineeringLoop.Evaluate(state, Stage.UnitTest, new TransitionEvidence(DirectEvidenceCurrent: true, ReadinessGatePass: true));
         RejectsWithoutMutation(state, result, TransitionReasons.RepairGateBypass);
@@ -224,10 +234,10 @@ public sealed class EngineeringLoopTests
     {
         var ready = ReadyState();
         RejectsWithoutMutation(ready,
-            EngineeringLoop.Evaluate(ready, Stage.Incident, new TransitionEvidence(IncidentDemand: true)),
+            EngineeringLoop.Evaluate(ready, Stage.Incident, new TransitionEvidence(IncidentDemand: true, IncidentStabilized: true)),
             TransitionReasons.MissingDirectionConsultation);
         RejectsWithoutMutation(ready,
-            EngineeringLoop.Evaluate(ready, Stage.Incident, new TransitionEvidence(IncidentDemand: true, DirectionConsulted: true)),
+            EngineeringLoop.Evaluate(ready, Stage.Incident, new TransitionEvidence(IncidentDemand: true, IncidentStabilized: true, DirectionConsulted: true)),
             TransitionReasons.MissingLearningConsultation);
 
         var incident = ready with { LastAcceptedStage = Stage.Incident, IncidentDemandActive = true, IncidentStabilized = true };
@@ -339,7 +349,7 @@ public sealed class EngineeringLoopTests
         var repaired = ReadyState() with
         {
             LastAcceptedStage = Stage.Repair,
-            RepairObligations = [new RepairObligation("RPI-001", false, false, false, false, false)],
+            RepairObligations = [new RepairObligation("RPI-001")],
             DeliveryCursor = DeliveryCursor.Architecture,
         };
         var implementation = Accept(repaired, Stage.Refactor, new TransitionEvidence(ImplementationCurrent: true));
@@ -352,15 +362,13 @@ public sealed class EngineeringLoopTests
     }
 
     [Fact]
-    public void UnitTestCanRecordFailReadinessWithoutAuthorizingOperations()
+    public void FailedReadinessRemainsFailedWhenAnIncidentIsRecorded()
     {
         var disposition = Accept(StateAtValidated(), Stage.UnitTest, new TransitionEvidence(ReachabilityDispositionComplete: true));
         var failed = Accept(disposition, Stage.UnitTest, new TransitionEvidence(DirectEvidenceCurrent: true, ReadinessGatePass: false));
         Assert.Equal(DeliveryCursor.Disposition, failed.DeliveryCursor);
         Assert.False(failed.HasCurrentReadinessPass());
-        RejectsWithoutMutation(failed,
-            EngineeringLoop.Evaluate(failed, Stage.Incident, new TransitionEvidence(IncidentDemand: true)),
-            TransitionReasons.StaleReadiness);
+        Assert.False(Accept(failed, Stage.Incident, new TransitionEvidence(IncidentDemand: true)).HasCurrentReadinessPass());
     }
 
     [Fact]
@@ -455,7 +463,7 @@ public sealed class EngineeringLoopTests
         var openRepair = ReadyState() with
         {
             LastAcceptedStage = Stage.Repair,
-            RepairObligations = [new RepairObligation("RPI-001", false, false, false, false, false)],
+            RepairObligations = [new RepairObligation("RPI-001")],
         };
         var refactored = Accept(openRepair, Stage.Refactor, new TransitionEvidence(ImplementationCurrent: true));
         Assert.Equal(Stage.Refactor, refactored.LastAcceptedStage);

@@ -14,6 +14,7 @@ namespace EngLoopKit.Tests;
 public sealed class OverlayCommandTests : IDisposable
 {
     private static readonly string SourceRoot = FindRepoRoot();
+    private static readonly string SekAssets = Path.Combine(SourceRoot, ".engloop", "out", "sek-v0.1.4-assets");
     private readonly string _work = Path.Combine(Path.GetTempPath(), "elk-overlay-command-" + Guid.NewGuid().ToString("N"));
     private readonly string _bare;
     private readonly string _source;
@@ -22,7 +23,9 @@ public sealed class OverlayCommandTests : IDisposable
     private readonly string _driver;
     private readonly string _artifactDir;
     private readonly string _archive;
-    private readonly string _version = "1.8.1-overlay" + Guid.NewGuid().ToString("N")[..8];
+    private readonly string _version = "0.0." + System.Security.Cryptography.RandomNumberGenerator.GetInt32(1000000, int.MaxValue);
+    private readonly string _nextVersion = "0.1." + System.Security.Cryptography.RandomNumberGenerator.GetInt32(1000000, int.MaxValue);
+    private bool _ownsToolCache;
 
     public OverlayCommandTests()
     {
@@ -34,7 +37,7 @@ public sealed class OverlayCommandTests : IDisposable
         _artifactDir = Path.Combine(_work, "artifacts");
         _archive = Path.Combine(_work, "private-overlay.zip");
         Directory.CreateDirectory(_work);
-        Assert.Equal("specify 0.12.4", Run("specify", _work, "--version").StandardOutput.Trim());
+        Assert.Equal("specify 1.5.1", Run("specify", _work, "--version").StandardOutput.Trim());
     }
 
     [Fact]
@@ -47,9 +50,17 @@ public sealed class OverlayCommandTests : IDisposable
         // Mode is mandatory; a normal install cannot silently turn into an overlay.
         Assert.NotEqual(0, OverlayCommands.Execute(["install", "--root", _source]));
 
-        var installExit = OverlayCommands.Execute(InstallArgs(_source, nupkg, extension));
+        File.WriteAllText(Path.Combine(_source, "HANDOFF.md"), "Private design input");
+        var installExit = OverlayCommands.Execute([.. InstallArgs(_source, nupkg, extension), "--with-processes"]);
         Assert.True(installExit == 0, OverlayCommands.LastError);
         Assert.Equal(0, OverlayCommands.Execute(["verify", "--root", _source]));
+        var registry = File.ReadAllText(Path.Combine(_source, ".engloop", "numbering-registry.md"));
+        Assert.Contains("| IN | 001 |", registry);
+        Assert.Contains("| PM | 001 |", registry);
+        Assert.Contains("sek 0.1.4", Run("dotnet", _source, "tool", "run", "sek", "--", "version").StandardOutput);
+        Assert.True(File.Exists(Path.Combine(_source, ".specify", "extensions", "sek", "skills", "sek-cord-authoring", "SKILL.md")));
+        Assert.True(File.Exists(Path.Combine(_source, ".github", "agents", "speckit.bug.test.agent.md")));
+        Assert.True(File.Exists(Path.Combine(_source, ".github", "agents", "speckit.assess.decide.agent.md")));
 
         var managed = new[]
         {
@@ -63,7 +74,7 @@ public sealed class OverlayCommandTests : IDisposable
             Assert.Equal(0, Run("git", _source, "check-ignore", "-q", "--", path).ExitCode);
             Assert.Equal(string.Empty, Run("git", _source, "ls-files", "--", path).StandardOutput.Trim());
         }
-        Assert.Equal(string.Empty, Run("git", _source, "status", "--short").StandardOutput.Trim());
+        Assert.Equal("?? HANDOFF.md", Run("git", _source, "status", "--short").StandardOutput.Trim());
 
         // Normal local pre-commit hook catches force-staging a managed ELK file.
         Assert.Equal(0, Run("git", _source, "add", "-f", ".engloop/config.json").ExitCode);
@@ -72,10 +83,40 @@ public sealed class OverlayCommandTests : IDisposable
         Assert.Contains("overlay-managed-path-staged", commit.StandardOutput + commit.StandardError);
         Assert.Equal(0, Run("git", _source, "reset", "--", ".engloop/config.json").ExitCode);
 
+        // Register after installing the hooks. A normal commit and push must not invoke the .NET tool.
+        Assert.Equal(0, OverlayCommands.Execute(["register", "--root", _source, "--directory", "specs/001-private work"]));
+        var privatePath = "specs/001-private work/spec.md";
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(_source, privatePath))!);
+        File.WriteAllText(Path.Combine(_source, privatePath), "Private input");
+        var localTool = Path.Combine(_source, ".config", "dotnet-tools.json");
+        File.Move(localTool, localTool + ".unavailable");
+        File.AppendAllText(Path.Combine(_source, "README.md"), "\nOrdinary project change\n");
+        Run("git", _source, "commit", "-am", "ordinary change");
+        Run("git", _source, "push");
+        Run("git", _source, "switch", "-c", "private-fixture");
+        Run("git", _source, "add", "-f", privatePath);
+        var privateCommit = Run("git", _source, ["commit", "-m", "private"], throwOnFailure: false);
+        Assert.Contains("overlay-managed-path-staged", privateCommit.StandardError);
+        Run("git", _source, "commit", "--no-verify", "-m", "deliberate private test fixture");
+        Run("git", _source, "switch", "main");
+        var push = Run("git", _source, ["push", "origin", "private-fixture"], throwOnFailure: false);
+        Assert.NotEqual(0, push.ExitCode);
+        Assert.Contains("overlay-managed-path-in-history", push.StandardError);
+        File.Move(localTool + ".unavailable", localTool);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(_source, privatePath))!);
+        File.WriteAllText(Path.Combine(_source, privatePath), "Private input");
+
         // Plain archives reject secret-like files even when they are locally ignored.
         File.WriteAllText(Path.Combine(_source, ".engloop", ".env.local"), "not-a-secret");
         Assert.NotEqual(0, OverlayCommands.Execute(["pack", "--root", _source, "--output", _archive]));
         File.Delete(Path.Combine(_source, ".engloop", ".env.local"));
+        var artifacts = new[] { ".engloop/incidents/IN001-result.md", ".specify/bugs/result/test.md", ".specify/assessments/result/decision.md" };
+        foreach (var relative in artifacts)
+        {
+            var path = Path.Combine(_source, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, relative);
+        }
 
         Assert.Equal(0, OverlayCommands.Execute(["pack", "--root", _source, "--output", _archive]));
         Assert.True(File.Exists(_archive));
@@ -85,6 +126,10 @@ public sealed class OverlayCommandTests : IDisposable
         Assert.Equal(0, OverlayCommands.Execute(["verify", "--root", _target]));
         Assert.Equal(string.Empty, Run("git", _target, "status", "--short").StandardOutput.Trim());
         AssertManifestsMatch(_source, _target);
+        Assert.Equal("Private input", File.ReadAllText(Path.Combine(_target, privatePath)));
+        Assert.False(File.Exists(Path.Combine(_target, "HANDOFF.md")));
+        foreach (var relative in artifacts) Assert.Equal(relative, File.ReadAllText(Path.Combine(_target, relative)));
+        Assert.Contains("sek 0.1.4", Run("dotnet", _target, "tool", "run", "sek", "--", "version").StandardOutput);
 
         // Existing overlay state is a collision; never merge/overwrite a second install.
         Assert.NotEqual(0, OverlayCommands.Execute(InstallArgs(_target, nupkg, extension)));
@@ -103,6 +148,7 @@ public sealed class OverlayCommandTests : IDisposable
 
         Assert.Equal(0, OverlayCommands.Execute([
             "install", "--mode", "overlay", "--root", _source,
+            "--sek-assets", SekAssets,
             "--tool-version", _version, "--tool-nupkg", nupkg, "--extension-archive", extension,
         ]));
         var manifestPath = Path.Combine(_source, ".engloop-overlay", "manifest.json");
@@ -114,6 +160,26 @@ public sealed class OverlayCommandTests : IDisposable
         Clone(_target);
         Assert.Equal(0, OverlayCommands.Execute(["unpack", "--root", _target, "--input", _archive]));
         Assert.Equal(0, OverlayCommands.Execute(["verify", "--root", _target, "--mode", "all"]));
+
+        var registered = "specs/001-private";
+        Assert.Equal(0, OverlayCommands.Execute(["register", "--root", _target, "--directory", registered]));
+        var spec = Path.Combine(_target, registered, "spec.md");
+        Directory.CreateDirectory(Path.GetDirectoryName(spec)!);
+        File.WriteAllText(spec, "Keep this private work");
+        var before = File.ReadAllBytes(Path.Combine(_target, ".engloop-overlay", "manifest.json"));
+        var next = BuildArtifacts(_nextVersion);
+        string[] Upgrade(string archive) => ["upgrade", "--root", _target, "--mode", "overlay", "--tool-version", _nextVersion,
+            "--tool-nupkg", next.Nupkg, "--extension-archive", archive, "--sek-assets", SekAssets];
+        Assert.Equal(1, OverlayCommands.Execute(Upgrade(extension)));
+        Assert.Equal("overlay-extension-identity-mismatch", OverlayCommands.LastError);
+        Assert.Equal(before, File.ReadAllBytes(Path.Combine(_target, ".engloop-overlay", "manifest.json")));
+        Assert.Equal(0, OverlayCommands.Execute(["verify", "--root", _target]));
+        Assert.False(Directory.Exists(ToolCachePath(_nextVersion)));
+        Assert.True(OverlayCommands.Execute(Upgrade(next.Extension)) == 0, OverlayCommands.LastError);
+        Assert.Equal("Keep this private work", File.ReadAllText(spec));
+        Assert.Equal(0, Run("git", _target, "check-ignore", "-q", "--", registered + "/spec.md").ExitCode);
+        Assert.Equal(1, OverlayCommands.Execute(Upgrade(next.Extension)));
+        Assert.Equal("overlay-upgrade-requires-newer-version", OverlayCommands.LastError);
     }
 
     [Fact]
@@ -143,7 +209,8 @@ public sealed class OverlayCommandTests : IDisposable
     public void CoexistHost_preservesExistingAgentFilesAndChainsExistingPrePushHook(bool trackHostMetadata)
     {
         CreateRepository();
-        Run("specify", _source, "init", "--here", "--force", "--integration", "copilot", "--script", "ps", "--ignore-agent-tools");
+        Run("specify", _source, "init", "--here", "--force", "--integration", "copilot", "--script", "ps",
+            "--ignore-agent-tools", "--integration-options", "--commands --events false");
 
         var agents = Path.Combine(_source, ".github", "agents");
         Directory.CreateDirectory(agents);
@@ -233,13 +300,21 @@ public sealed class OverlayCommandTests : IDisposable
         Run("git", _source, "push", "-u", "origin", "main");
     }
 
-    private (string Nupkg, string Extension) BuildArtifacts()
+    private (string Nupkg, string Extension) BuildArtifacts(string? version = null)
     {
+        version ??= _version;
         Directory.CreateDirectory(_artifactDir);
-        Run("dotnet", SourceRoot, "pack", "src/EngLoopKit.Tool/EngLoopKit.Tool.csproj", "-c", "Release", "-o", _artifactDir, "--nologo", "-p:Version=" + _version);
-        var nupkg = Directory.GetFiles(_artifactDir, "engloopkit." + _version + "*.nupkg").Single();
-        var extension = Path.Combine(_artifactDir, "extension.zip");
+        Run("dotnet", SourceRoot, "pack", "src/EngLoopKit.Tool/EngLoopKit.Tool.csproj", "-c", "Release", "-o", _artifactDir, "--nologo", "-m:1", "-p:PackageVersion=" + version);
+        var nupkg = Directory.GetFiles(_artifactDir, "engloopkit." + version + ".nupkg").Single();
+        var extension = Path.Combine(_artifactDir, "extension-" + version + ".zip");
         ZipFile.CreateFromDirectory(Path.Combine(SourceRoot, "extensions", "engloopkit"), extension, CompressionLevel.Optimal, includeBaseDirectory: false);
+        using var archive = ZipFile.Open(extension, ZipArchiveMode.Update);
+        var manifest = archive.GetEntry("extension.yml")!;
+        string yaml;
+        using (var reader = new StreamReader(manifest.Open())) yaml = reader.ReadToEnd();
+        manifest.Delete();
+        using var writer = new StreamWriter(archive.CreateEntry("extension.yml").Open());
+        writer.Write(System.Text.RegularExpressions.Regex.Replace(yaml, "(?m)^  version: \"[^\"]+\"", $"  version: \"{version}\""));
         return (nupkg, extension);
     }
 
@@ -249,14 +324,16 @@ public sealed class OverlayCommandTests : IDisposable
         var manifest = Path.Combine(_driver, ".config", "dotnet-tools.json");
         Directory.CreateDirectory(Path.GetDirectoryName(manifest)!);
         File.WriteAllText(manifest, "{\"version\":1,\"isRoot\":true,\"tools\":{}}");
-        ClearToolCache();
+        Assert.False(Directory.Exists(ToolCachePath(_version)));
         Run("dotnet", _driver, "tool", "install", "engloopkit", "--version", _version,
             "--add-source", Path.GetDirectoryName(nupkg)!, "--tool-manifest", manifest, "--no-cache");
+        _ownsToolCache = true;
     }
 
     private string[] InstallArgs(string root, string nupkg, string extension, string hostMode = "clean") =>
     [
         "install", "--mode", "overlay", "--host-mode", hostMode, "--root", root,
+        "--sek-assets", SekAssets,
         "--product-id", "overlay-test", "--repository-id", "overlay-test-repository",
         "--tool-version", _version, "--tool-nupkg", nupkg, "--extension-archive", extension,
     ];
@@ -273,12 +350,11 @@ public sealed class OverlayCommandTests : IDisposable
         Run("git", root, "config", "user.name", "Overlay Test");
     }
 
-    private void ClearToolCache()
+    private static string ToolCachePath(string version)
     {
         var global = Environment.GetEnvironmentVariable("NUGET_PACKAGES")
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages");
-        var path = Path.Combine(global, "engloopkit", _version.ToLowerInvariant());
-        if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+        return Path.Combine(global, "engloopkit", version);
     }
 
     private static ProcessResult Run(string file, string root, params string[] arguments) => Run(file, root, arguments, throwOnFailure: true);
@@ -324,11 +400,20 @@ public sealed class OverlayCommandTests : IDisposable
 
     public void Dispose()
     {
+        foreach (var version in new[] { _version, _nextVersion })
+        {
+            var path = ToolCachePath(version);
+            var name = $"engloopkit.{version}.nupkg";
+            var cached = Path.Combine(path, name);
+            var produced = Path.Combine(_artifactDir, name);
+            if (_ownsToolCache && File.Exists(cached) && File.Exists(produced)
+                && File.ReadAllBytes(cached).SequenceEqual(File.ReadAllBytes(produced)))
+                Directory.Delete(path, recursive: true);
+        }
         if (Directory.Exists(_work))
         {
             try { Directory.Delete(_work, recursive: true); } catch { /* transient tool processes may hold a disposable test file */ }
         }
-        ClearToolCache();
     }
 
     private sealed record ProcessResult(int ExitCode, string StandardOutput, string StandardError);

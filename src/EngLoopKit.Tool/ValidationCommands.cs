@@ -9,7 +9,7 @@ namespace EngLoopKit.Tool;
 public static class ValidationCommands
 {
     private const string CurrentReadinessRelativePath = ".engloop/readiness/current.json";
-    private static readonly string[] ExpectedIds =
+    internal static readonly string[] ExpectedIds =
     [
         "speckit.engloop.01-northstar", "speckit.engloop.02-scaffold", "speckit.engloop.03-architect",
         "speckit.engloop.04-refactor", "speckit.engloop.05-model", "speckit.engloop.06-explore",
@@ -23,58 +23,6 @@ public static class ValidationCommands
         "speckit.engloop.70-six-pager-create", "speckit.engloop.71-powerpnt-create", "speckit.engloop.72-academic-paper-create",
         "speckit.engloop.80-upgrade-elk",
     ];
-
-    private static readonly Dictionary<string, string[]> ExpectedTools = new(StringComparer.Ordinal)
-    {
-        ["speckit.engloop.01-northstar"] = ["read", "search", "edit", "execute", "web", "agent"],
-        ["speckit.engloop.02-scaffold"] = ["read", "search", "edit", "execute", "web"],
-        ["speckit.engloop.03-architect"] = ["read", "search", "edit", "execute", "agent"],
-        ["speckit.engloop.04-refactor"] = ["read", "search", "edit", "execute"],
-        ["speckit.engloop.05-model"] = ["read", "search", "edit", "execute", "agent"],
-        ["speckit.engloop.06-explore"] = ["read", "search", "edit", "execute"],
-        ["speckit.engloop.07-validate"] = ["read", "search", "edit", "execute"],
-        ["speckit.engloop.08-unittest"] = ["read", "search", "edit", "execute", "agent"],
-        ["speckit.engloop.09-debugger-walk-thru"] = ["read", "search", "edit", "execute"],
-        ["speckit.engloop.10-codereview-prepare"] = ["read", "search", "edit", "execute", "web"],
-        ["speckit.engloop.11-codereview-campaign"] = ["read", "execute", "vscode_askQuestions"],
-        ["speckit.engloop.12-codereview-address"] = ["read", "search", "edit", "execute"],
-        ["speckit.engloop.13-codereview-reply-resolve"] = ["read", "execute", "vscode_askQuestions"],
-        ["speckit.engloop.20-incident"] = ["read", "search", "edit", "execute"],
-        ["speckit.engloop.21-postmortem"] = ["read", "search", "edit", "execute", "agent", "vscode_askQuestions", "ask_user"],
-        ["speckit.engloop.22-repair"] = ["read", "search", "edit", "execute"],
-        ["speckit.engloop.23-happy-minute"] = ["read", "search", "edit", "execute"],
-        ["speckit.engloop.30-token-efficiency-analyze"] = ["read", "search", "edit", "execute", "agent", "copilot_sessionStoreSql"],
-        ["speckit.engloop.31-token-efficiency-implement"] = ["read", "search", "edit", "execute", "agent"],
-        ["speckit.engloop.40-refactor-plan"] = ["read", "search", "edit", "execute", "agent"],
-        ["speckit.engloop.41-deadcode"] = ["read", "search", "edit", "execute", "agent"],
-        ["speckit.engloop.42-learnings-pyramid"] = ["read", "search", "edit", "execute", "agent"],
-        ["speckit.engloop.50-handoff-create"] = ["read", "search", "edit", "execute"],
-        ["speckit.engloop.60-overlay-pack"] = ["read", "search", "edit", "execute"],
-        ["speckit.engloop.61-overlay-remove"] = ["read", "search", "edit", "execute"],
-        ["speckit.engloop.70-six-pager-create"] = ["read", "search", "edit", "execute"],
-        ["speckit.engloop.71-powerpnt-create"] = ["read", "search", "edit", "execute"],
-        ["speckit.engloop.72-academic-paper-create"] = ["read", "search", "edit", "execute", "web"],
-        ["speckit.engloop.80-upgrade-elk"] = ["read", "search", "execute"],
-    };
-
-    private static readonly Dictionary<string, string[]> ExpectedAgents = new(StringComparer.Ordinal)
-    {
-        ["speckit.engloop.01-northstar"] = ["Explore"], ["speckit.engloop.02-scaffold"] = [],
-        ["speckit.engloop.03-architect"] = ["Explore"], ["speckit.engloop.04-refactor"] = [],
-        ["speckit.engloop.05-model"] = ["Explore"], ["speckit.engloop.06-explore"] = [],
-        ["speckit.engloop.07-validate"] = [], ["speckit.engloop.08-unittest"] = ["Explore"],
-        ["speckit.engloop.09-debugger-walk-thru"] = [], ["speckit.engloop.10-codereview-prepare"] = [],
-        ["speckit.engloop.11-codereview-campaign"] = [], ["speckit.engloop.12-codereview-address"] = [],
-        ["speckit.engloop.13-codereview-reply-resolve"] = [],
-        ["speckit.engloop.20-incident"] = [], ["speckit.engloop.21-postmortem"] = ["Explore"],
-        ["speckit.engloop.22-repair"] = [], ["speckit.engloop.23-happy-minute"] = [], ["speckit.engloop.30-token-efficiency-analyze"] = ["Explore"],
-        ["speckit.engloop.31-token-efficiency-implement"] = ["Explore"], ["speckit.engloop.40-refactor-plan"] = ["Explore"],
-        ["speckit.engloop.41-deadcode"] = ["Explore"], ["speckit.engloop.42-learnings-pyramid"] = ["Explore"],
-        ["speckit.engloop.50-handoff-create"] = [], ["speckit.engloop.60-overlay-pack"] = [],
-        ["speckit.engloop.61-overlay-remove"] = [], ["speckit.engloop.70-six-pager-create"] = [],
-        ["speckit.engloop.71-powerpnt-create"] = [], ["speckit.engloop.72-academic-paper-create"] = [],
-        ["speckit.engloop.80-upgrade-elk"] = [],
-    };
 
     private static readonly Dictionary<string, string[]> ExpectedHandoffTargets = new(StringComparer.Ordinal)
     {
@@ -129,6 +77,12 @@ public static class ValidationCommands
 
     public static int ExecuteReadiness(string[] args)
     {
+        if (args.Length > 0 && args[0] == "status")
+        {
+            var ready = HasCurrentReadinessPass(Path.GetFullPath(GetOption(args, "--root")));
+            Console.WriteLine(ready ? "READINESS_CURRENT" : "READINESS_MISSING_OR_STALE");
+            return ready ? 0 : 2;
+        }
         if (args.Length == 0 || !string.Equals(args[0], "emit", StringComparison.Ordinal))
         {
             Console.Error.WriteLine("Usage: engloopkit readiness emit --root <path> --evidence <stage-08-evidence> --verdict pass");
@@ -247,7 +201,8 @@ public static class ValidationCommands
             EnsureValidation(pm.Passed & pm.Contract is not null, "repair-gate-postmortem-invalid:" + string.Join(',', pm.Failures));
             if (!pm.Contract!.Repairs.TryGetValue(rpi, out var repair) || repair is null)
                 throw new InvalidOperationException("repair-gate-rpi-missing");
-            var route = OperationsLearningPolicy.ValidateRepairAcceptance(root, postmortemPath, rpi, rules, routePath, "route", currentReadinessPass: false);
+            var route = OperationsLearningPolicy.ValidateRepairAcceptance(root, postmortemPath, rpi, rules, routePath, "route");
+            ReportConsultationChanges(route);
             EnsureValidation(route.Passed, "repair-gate-route-invalid:" + string.Join(',', route.Failures));
             var fullRoute = ResolveOperationsOutput(root, routePath, ".engloop/repairs/", requireExisting: true);
             var proofContractPath = GetOption(args, "--proof-contract", string.Empty).Replace('\\', '/');
@@ -809,7 +764,8 @@ public static class ValidationCommands
                 return 1;
             }
 
-            if (map.ContainsKey("infer") || map.ContainsKey("model"))
+            if (map.ContainsKey("infer") || map.ContainsKey("model") || map.ContainsKey("tools")
+                || map.ContainsKey("agents") || map.ContainsKey("hooks") || map.ContainsKey("target"))
             {
                 Console.Error.WriteLine($"forbidden-field:{commandId}");
                 return 1;
@@ -824,35 +780,13 @@ public static class ValidationCommands
                 return 1;
             }
 
-            if (!map.TryGetValue("tools", out var toolsValue) || toolsValue is not IEnumerable<object> toolsSequence)
+            if (!map.TryGetValue("user-invocable", out var invocable) ||
+                !bool.TryParse(invocable?.ToString(), out var selectable) || !selectable)
             {
-                Console.Error.WriteLine($"wrong-tools:{commandId}");
+                Console.Error.WriteLine($"not-user-invocable:{commandId}");
                 return 1;
             }
-
-            var tools = toolsSequence.Select(v => v?.ToString() ?? string.Empty).OrderBy(v => v, StringComparer.Ordinal).ToArray();
-            var expectedTools = ExpectedTools[commandId].OrderBy(v => v, StringComparer.Ordinal).ToArray();
-            if (!tools.SequenceEqual(expectedTools, StringComparer.Ordinal))
-            {
-                Console.Error.WriteLine($"wrong-tools:{commandId}");
-                return 1;
-            }
-
-            if (!map.TryGetValue("agents", out var agentsValue) || agentsValue is not IEnumerable<object> agentsSequence)
-            {
-                Console.Error.WriteLine($"wrong-agents:{commandId}");
-                return 1;
-            }
-
-            var agents = agentsSequence.Select(v => v?.ToString() ?? string.Empty).OrderBy(v => v, StringComparer.Ordinal).ToArray();
-            var expectedAgents = ExpectedAgents[commandId].OrderBy(v => v, StringComparer.Ordinal).ToArray();
-            if (!agents.SequenceEqual(expectedAgents, StringComparer.Ordinal))
-            {
-                Console.Error.WriteLine($"wrong-agents:{commandId}");
-                return 1;
-            }
-
-            if (commandId is "speckit.engloop.09-debugger-walk-thru" or "speckit.engloop.13-codereview-reply-resolve" or "speckit.engloop.31-token-efficiency-implement" or "speckit.engloop.41-deadcode" or "speckit.engloop.42-learnings-pyramid" or "speckit.engloop.50-handoff-create" or "speckit.engloop.61-overlay-remove" or "speckit.engloop.70-six-pager-create" or "speckit.engloop.71-powerpnt-create" or "speckit.engloop.72-academic-paper-create" or "speckit.engloop.80-upgrade-elk")
+            if (ExpectedHandoffTargets[commandId].Length == 0)
             {
                 if (map.ContainsKey("handoffs"))
                 {
@@ -1033,7 +967,9 @@ public static class ValidationCommands
             var postmortem = RequireOption(args, "--postmortem");
             var incidents = RequireOption(args, "--incidents").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             var forRepairRouting = args.Contains("--for-repair-routing", StringComparer.Ordinal);
-            var result = OperationsLearningPolicy.ValidatePostmortem(root, postmortem, incidents, forRepairRouting);
+            var result = OperationsLearningPolicy.ValidatePostmortem(root, postmortem, incidents,
+                forRepairRouting && !args.Contains("--show-current-hashes", StringComparer.Ordinal));
+            ReportConsultationChanges(result);
             if (args.Contains("--show-current-hashes", StringComparer.Ordinal))
             {
                 if (result.Contract is null) throw new InvalidOperationException("postmortem-context-unavailable:" + string.Join(',', result.Failures));
@@ -1095,6 +1031,13 @@ public static class ValidationCommands
         if (failures.Count > 0) throw new InvalidOperationException(failures[0]);
     }
 
+    private static void ReportConsultationChanges(OperationsLearningValidationResult result)
+    {
+        if (result.Contract is null) return;
+        foreach (var note in result.Contract.ConsultationChanges)
+            Console.Error.WriteLine($"NOTE {note} (retained recorded consultation)");
+    }
+
     public static int ValidateRepairLearning(string[] args)
     {
         try
@@ -1105,7 +1048,8 @@ public static class ValidationCommands
             var rules = RequireOption(args, "--rules").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             var acceptance = RequireOption(args, "--acceptance");
             var phase = RequireOption(args, "--phase").ToLowerInvariant();
-            var result = OperationsLearningPolicy.ValidateRepairAcceptance(root, postmortem, rpi, rules, acceptance, phase, HasCurrentReadinessPass(root));
+            var result = OperationsLearningPolicy.ValidateRepairAcceptance(root, postmortem, rpi, rules, acceptance, phase);
+            ReportConsultationChanges(result);
             if (!result.Passed)
             {
                 foreach (var failure in result.Failures) Console.Error.WriteLine(failure);
@@ -1158,85 +1102,6 @@ public static class ValidationCommands
         return 0;
     }
 
-    public static int ValidateAgentEntryHook(string[] args)
-    {
-        var stage = GetOption(args, "--stage", string.Empty);
-        string? gatePath = null;
-        try
-        {
-            EnsureTokenEfficiencyStage(stage);
-            using var input = JsonDocument.Parse(Console.In.ReadToEnd());
-            var cwd = ReadHookString(input.RootElement, "cwd");
-            var sessionId = ReadHookString(input.RootElement, "session_id", "sessionId");
-            var timestamp = ReadHookString(input.RootElement, "timestamp");
-            if (string.IsNullOrWhiteSpace(cwd)) throw new InvalidOperationException("hook-cwd-missing");
-            if (string.IsNullOrWhiteSpace(sessionId)) throw new InvalidOperationException("hook-session-id-missing");
-            if (string.IsNullOrWhiteSpace(timestamp)) throw new InvalidOperationException("hook-timestamp-missing");
-            if (!DateTimeOffset.TryParse(timestamp, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var eventTime))
-                throw new InvalidOperationException("hook-timestamp-invalid");
-
-            var root = Path.GetFullPath(GetOption(args, "--root")).TrimEnd(Path.DirectorySeparatorChar);
-            var hookRoot = Path.GetFullPath(cwd).TrimEnd(Path.DirectorySeparatorChar);
-            if (!string.Equals(root, hookRoot, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("hook-cwd-root-mismatch");
-            gatePath = TokenEfficiencyEntryGatePath(root, sessionId, stage);
-            if (File.Exists(gatePath)) File.Delete(gatePath);
-
-            var result = EvaluateAgentEntry(args);
-            if (!result.Passed) throw new InvalidOperationException(result.Reason);
-            var head = GitHead(root) ?? throw new InvalidOperationException("agent-entry-git-head-unavailable");
-            if (!IsGitIgnored(root, ".engloop/out/token-efficiency/.elk-probe")) throw new InvalidOperationException("token-efficiency-output-not-ignored");
-            Directory.CreateDirectory(Path.GetDirectoryName(gatePath)!);
-            File.WriteAllText(gatePath, JsonSerializer.Serialize(new
-            {
-                schemaVersion = "1.0",
-                stage,
-                sessionId = SafeHookIdentity(sessionId),
-                eventUtcTicks = eventTime.UtcTicks,
-                head,
-            }));
-            WriteAgentEntryHookResult(true, stage, string.Empty);
-        }
-        catch (Exception ex)
-        {
-            if (!string.IsNullOrWhiteSpace(gatePath) && File.Exists(gatePath)) File.Delete(gatePath);
-            WriteAgentEntryHookResult(false, stage, ex.Message);
-        }
-        return 0;
-    }
-
-    private static void WriteAgentEntryHookResult(bool passed, string stage, string reason)
-        => Console.WriteLine(JsonSerializer.Serialize(new
-        {
-            @continue = passed,
-            stopReason = passed
-                ? null
-                : $"ELK agent entry rejected for stage={stage}: {reason}. Select the exact initialized Git root and correct the reported prerequisite; no scoped hook state was accepted.",
-            systemMessage = passed ? "AGENT_ENTRY_OK" : null,
-        }));
-
-    private static void EnsureTokenEfficiencyStage(string stage)
-    {
-        if (stage is not "speckit.engloop.30-token-efficiency-analyze" and not "speckit.engloop.31-token-efficiency-implement")
-            throw new InvalidOperationException($"invalid-stage:{stage}");
-    }
-
-    private static string TokenEfficiencyEntryGatePath(string root, string sessionId, string stage)
-    {
-        var mode = stage.EndsWith("30-token-efficiency-analyze", StringComparison.Ordinal) ? "analysis" : "implementation";
-        return Path.Combine(root, ".engloop", "out", "token-efficiency", "gates", SafeHookIdentity(sessionId) + "." + mode + ".entry.json");
-    }
-
-    private static string SafeHookIdentity(string value)
-        => new(value.Select(character => char.IsLetterOrDigit(character) || character is '.' or '_' or '-' ? character : '_').ToArray());
-
-    private static string ReadHookString(JsonElement element, params string[] names)
-    {
-        foreach (var name in names)
-            if (element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String)
-                return value.GetString() ?? string.Empty;
-        return string.Empty;
-    }
-
     internal static (bool Passed, string Reason) EvaluateAgentEntry(string[] args)
     {
         var stage = GetOption(args, "--stage", string.Empty);
@@ -1274,14 +1139,6 @@ public static class ValidationCommands
             if (runwayRequired && !Evidence.IsTestRunwayProven(config))
             {
                 return (false, "missing-proven-runway");
-            }
-
-            if (stage is "speckit.engloop.10-codereview-prepare")
-            {
-                if (!HasCurrentReadinessPass(rootResult.RepositoryRoot))
-                {
-                    return (false, "missing-current-readiness");
-                }
             }
 
         }
@@ -1377,7 +1234,23 @@ public static class ValidationCommands
                 Console.Error.WriteLine($"missing-agent-frontmatter:{id}: correct YAML frontmatter in {SurfaceDiagnostic(agentPath)}");
                 return 1;
             }
-            foreach (var field in new[] { "name", "description", "argument-hint", "target", "user-invocable", "disable-model-invocation", "tools", "agents", "hooks", "handoffs" })
+            if (map.ContainsKey("hooks") || agentMap.ContainsKey("hooks"))
+            {
+                // Agent-scoped hooks can block user navigation in some harnesses; ELK gates are explicit validators.
+                Console.Error.WriteLine($"forbidden-agent-hooks:{id}");
+                return 1;
+            }
+            if (map.ContainsKey("target") || agentMap.ContainsKey("target"))
+            {
+                Console.Error.WriteLine($"forbidden-agent-target:{id}");
+                return 1;
+            }
+            if (map.ContainsKey("tools") || agentMap.ContainsKey("tools") || map.ContainsKey("agents") || agentMap.ContainsKey("agents"))
+            {
+                Console.Error.WriteLine($"forbidden-agent-allowlist:{id}");
+                return 1;
+            }
+            foreach (var field in new[] { "name", "description", "argument-hint", "user-invocable", "disable-model-invocation", "handoffs" })
             {
                 var sourceHas = map.TryGetValue(field, out var sourceValue);
                 var agentHas = agentMap.TryGetValue(field, out var agentValue);
@@ -1529,26 +1402,6 @@ public static class ValidationCommands
         var output = process.StandardOutput.ReadToEnd().Trim();
         process.WaitForExit();
         return process.ExitCode == 0 && output.Length > 0 ? output : null;
-    }
-
-    private static bool IsGitIgnored(string root, string relativePath)
-    {
-        var start = new ProcessStartInfo("git")
-        {
-            WorkingDirectory = root,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        start.ArgumentList.Add("check-ignore");
-        start.ArgumentList.Add("-q");
-        start.ArgumentList.Add("--no-index");
-        start.ArgumentList.Add("--");
-        start.ArgumentList.Add(relativePath);
-        using var process = Process.Start(start);
-        if (process is null) return false;
-        process.WaitForExit();
-        return process.ExitCode == 0;
     }
 
     private static void EnsureValidation(bool condition, string message)

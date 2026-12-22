@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "1.0",
+  "inputs": ["slots.py", "test_slots.py"],
+  "builds": [
+    { "project": "Model/Model.csproj", "inputs": ["Model/Model.cs", "Model/Config.cord"] },
+    { "project": "Binding/Binding.csproj", "inputs": ["Binding/Slots.cs", "slots.py"] }
+  ],
+  "machines": {
+    "Reservations": {
+      "actions": ["Slots.Reserve", "Slots.Release"],
+      "requiredActions": ["Slots.Reserve", "Slots.Release"],
+      "positiveCases": [
+        { "id": "reserve-last", "action": "Slots.Reserve", "fromState": { "Free": 1 } },
+        { "id": "release-one", "action": "Slots.Release", "fromState": { "Free": 1 } }
+      ],
+      "rejections": [
+        { "id": "reject-full", "action": "Slots.Reserve", "obligationId": "capacity",
+          "expectedExceptionType": "System.InvalidOperationException", "expectedMessageContains": "full" },
+        { "id": "reject-empty", "action": "Slots.Release", "obligationId": "empty",
+          "expectedExceptionType": "System.InvalidOperationException", "expectedMessageContains": "empty" }
+      ]
+    }
+  }
+}

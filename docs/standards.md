@@ -42,7 +42,7 @@ use `<PREFIX><NNN>_<short-title>.md`; handoffs and Happy Minutes use
 | `CORD` | 06 Explore | `.engloop/cord/` | Bounded exploration/generation evidence. |
 | `COV` | 07 / 08 | `.engloop/coverage/` | Stage 07 functional evidence or Stage 08 whole-product readiness inventory. |
 | `IN` | 20 Incident | `.engloop/incidents/` | Actual operating disruption, timeline, and local mitigations. |
-| `PM` | 21 Postmortem | `.engloop/postmortems/` | Analysis of deliberately selected stabilized incident sets. |
+| `PM` | 21 Postmortem | `.engloop/postmortems/` | Analysis of deliberately selected incident sets. |
 | `HAPPY` | 23 Happy Minute | `.engloop/happy-minutes/` | A gratitude-first record of a wonderful outcome and readily available live/repository context. |
 | `REFACT` | 40 Refactor Plan | `.engloop/refactors/` | One user-confirmed, North-Star-/architecture-aligned plan or `none-this-cycle`; Stage 04 implements its slices. |
 | `DEADCODE` | 41 Dead code | `.engloop/deadcode/` | One high-certainty deletion proposal, its isolated proof, and explicit user decision. |
@@ -80,45 +80,30 @@ Stage 08 emits `PASS` only when every configured module has current architecture
 regression evidence, artifact-appropriate verification, and measured **95.00% line and
 branch coverage**. A stateful domain vertical additionally requires an independent,
 materially branching SEK model with model-derived legal and negative conformance. Any
-missing, stale, or failing row produces **NOT READY** and blocks Stage 20 operations.
+missing, stale, or failing row produces **NOT READY**, never a navigation veto.
 
 ## Operations rule
 
-> A live patch is a `MIT`, not a repair.
+The user raises an incident and decides mitigation. Preserve the decision as
+`MITIGATED` with user attribution and the statement. Only technical stabilization
+claims need independent health checks. A live patch is a `MIT`, not a repair.
+Start postmortem analysis before mitigation if requested. Missing or stale evidence
+limits claims; a handoff grants no new authority.
 
-Stage 20 mitigates only. Its learning-context hook must keep recovery chat available on
-missing/malformed metadata or unavailable hook state, emit an explicit structured
-deferral, and leave failed evidence unaccepted. The standalone incident-context validator
-still fails closed on unsupported stabilization claims. Stage 21 analyzes a deliberately
-selected stabilized set. Plain-language postmortem requests enter read/search/question-only
-collection when internal bindings are absent. Stage 21 presents ambiguous or active
-incidents, proposes the next registry-backed PM path, and asks one confirmation; it never
-asks the operator to reconstruct flags. No scope or completion is accepted until the
-trusted binder validates the stabilized incident, next PM number, create-new path,
-confirmation, HEAD, and tool identity.
 Stage 21 must consult current `NORTHSTAR.md` and the progressive
 `LEARNINGS.md → RULE:<card-slug> → PMxxx/LEARNxxx` path, classify reinforced,
 contradicted, and missing rules, and deterministically validate pyramid provenance and
 applicable retrieval before completion. `NO-CHANGE` means no new accepted source learning;
-any new `PMxxx/LEARNxxx` requires immediate living provenance coverage. Stage 22 opens a permanent repair obligation,
-carries exact Rule IDs plus an executable gate through Stage 04 and applicable Stage
-05–08 gates, and closes only when that gate passes with durable evidence plus source,
-immutable release artifact, exact target application/verification, and current readiness.
-Route and close are separate immutable records. Gate PASS comes only from the versioned
-tool's process receipt; readiness and receipts are invalidated by changed worktree bytes,
-not merely by a changed Git status shape.
+any new `PMxxx/LEARNxxx` requires immediate living provenance coverage.
+Stage 22 preserves the PM's recorded consultation. A later change of direction is
+not a reason to rewrite historical approvals. Keep route and close records immutable.
+Close only with the repair's exact passing executable check, a fresh process receipt
+and a verified retest of the original complaint. Readiness, deployment and release
+are separate decisions.
 
 ## Code-review response rule
 
-CRB owns reviewer-side findings and publication; ELK owns the author's explicitly selected
-response. Stage 11 may edit source and validate but cannot mutate provider state, commit,
-or push, and it cannot edit Git/tool/config/adapter/response-authority control state. After
-an accepted edit, an external workflow owns commit/push and Stage 11 must produce a new
-clean refresh packet and trusted completion receipt at that head. Stage 12 may apply only one separately approved
-reply/resolution from that clean packet through a tracked hash-bound provider adapter and
-cannot edit source. The adapter must first complete a non-mutating exact provider-state
-inspection, and the approval message binds the exact reply/principal/evidence plus packet
-and inspection hashes. Resolution requires the validated fix on authoritative provider head.
-Every provider attempt is recorded before mutation and revalidated before reuse;
-ambiguous outcomes reconcile with the same marker and never retry blindly. Missing adapter,
-principal, revision, thread, or read-back capability fails closed without a fallback.
+Stage 11 retrieves the complete review and records the author's selection. Stage 12
+addresses the selected item locally, without committing or pushing. Only Stage 13 may
+post the exact reply or resolution the author approves. Verify current provider state
+before and after. A timeout requires reconciliation, not a second submission.

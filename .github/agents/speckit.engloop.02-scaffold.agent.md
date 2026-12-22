@@ -2,61 +2,41 @@
 name: speckit.engloop.02-scaffold
 description: Prove the selected test runway and record deterministic Stage 02 evidence.
 argument-hint: '[runway framework or proof request]'
-target: vscode
 user-invocable: true
 disable-model-invocation: true
-tools:
-- read
-- search
-- edit
-- execute
-- web
-agents: []
-hooks:
-  SessionStart:
-  - type: command
-    command: dotnet tool run engloopkit validate agent-entry --stage speckit.engloop.02-scaffold
-      --root .
-    timeout: 30
 handoffs:
 - label: Walk current slice in debugger
   agent: speckit.engloop.09-debugger-walk-thru
-  prompt: Use the proven runway above to prepare an engineer-led debugger walkthrough
-    of the current thin slice before more implementation accumulates.
+  prompt: Use the proven runway above to prepare an engineer-led debugger walkthrough of the current thin slice before more implementation accumulates.
   send: false
 - label: Derive architecture
   agent: speckit.engloop.03-architect
-  prompt: Use the proven scaffold and test runway above to derive and govern the long-lived
-    architecture.
+  prompt: Use the proven scaffold and test runway above to derive and govern the long-lived architecture.
   send: false
 ---
 
 
 <!-- Extension: engloop -->
 <!-- Config: .specify/extensions/engloop/ -->
-## User Input
+User input: $ARGUMENTS
 
-```text
-$ARGUMENTS
-```
+## Goal
 
-## Artifact root
+Demonstrate the smallest real boundary with the project's existing tools. Reuse before
+scaffolding. Record build, discovery, a passing test, an intentional named failure, then
+restoration and a pass using the same invocation. Remove only your own temporary failure.
+Do not mark an untested runway proven. In an overlay register private outputs before creation.
+For a Python rehearsal with pytest and a real process binding, run
+`pwsh .specify/extensions/engloop/scripts/Test-PythonRunway.ps1 -Python <interpreter>`.
+The example proves the tools work, not that the consumer's own boundary passes.
 
-Use exactly `.engloop/` with config at `.engloop/config.json`.
+## Verification
 
-## Loop definition
+The real boundary was discovered and the pass/fail/re-pass sequence is recorded.
 
-- **Trigger:** accepted Northstar exists.
-- **Goal:** Stage 02 runway proof and durable scaffold evidence.
-- **Actions:** execute deterministic proof runs and persist scaffold outputs.
-- **Verification:** build/discovery/pass/fail/re-pass observations recorded.
-- **Memory:** `.engloop/scaffolds/` and config runway fields.
+## Memory
 
-Run before any action:
+`.engloop/scaffolds/` and config runway fields.
 
-`dotnet tool run engloopkit validate agent-entry --stage speckit.engloop.02-scaffold --root .`
-
-## Done when
-
-- [ ] Stage 02 runway observations are complete
-- [ ] Durable scaffold evidence is current
+Search `.engloop/` explicitly, including ignored files. Use its numbering registry for new records.
+Use `.specify/extensions/engloop/references/spec-kit.md` for native bug, discovery and feature work.

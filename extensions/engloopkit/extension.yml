@@ -5,7 +5,7 @@ extension:
   # the ordered speckit.engloop picker namespace.
   id: "engloop"
   name: "EngLoopKit"
-  version: "1.20.0"
+  version: "1.21.0"
   description: "Ordered evidence-gated delivery, author-side code-review response, operations learning, positive history, handoffs, verified ELK/SEK upgrades, stewardship, publication, and private overlay workflow for Spec Kit."
   author: "stuartpa"
   repository: "https://github.com/stuartpa/engloopkit"
@@ -13,13 +13,13 @@ extension:
   homepage: "https://github.com/stuartpa/engloopkit"
 
 requires:
-  speckit_version: "==0.12.4"
+  speckit_version: ">=1.5.1,<2"
   tools:
     - name: "dotnet"
       version: ">=10.0"
       required: true
     - name: "sek"
-      version: "0.1.3"
+      version: "0.1.4"
       required: true
 
 provides:
@@ -53,7 +53,7 @@ provides:
       description: "Recommend and track an engineer-led debugger walkthrough without blocking review preparation."
     - name: "speckit.engloop.10-codereview-prepare"
       file: "commands/speckit.engloop.10-codereview-prepare.md"
-      description: "Minimize and validate the current PR after the current Stage 08 readiness PASS."
+      description: "Minimize and validate the selected PR; report readiness separately."
     - name: "speckit.engloop.11-codereview-campaign"
       file: "commands/speckit.engloop.11-codereview-campaign.md"
       description: "Discover and persist every current PR review conversation, then require explicit human selection, classification, and priority."
@@ -65,13 +65,13 @@ provides:
       description: "Apply one exact approved campaign-bound reply and/or resolution, reconcile ambiguity, and advance the persistent queue."
     - name: "speckit.engloop.20-incident"
       file: "commands/speckit.engloop.20-incident.md"
-      description: "Stabilize incidents when evidence permits; preserve mitigation and unresolved stability checks for user-directed postmortem analysis."
+      description: "Record a user-raised incident and mitigation decision without requiring an outage, monitoring or readiness."
     - name: "speckit.engloop.21-postmortem"
       file: "commands/speckit.engloop.21-postmortem.md"
       description: "Analyze selected incidents, carry open stabilization evidence as a limitation, and require strict evidence for postmortem completion."
     - name: "speckit.engloop.22-repair"
       file: "commands/speckit.engloop.22-repair.md"
-      description: "Route and close rule-bound repair obligations through exact executable and readiness gates."
+      description: "Close each repair with its exact gate receipt and a verified retest of the original complaint."
     - name: "speckit.engloop.23-happy-minute"
       file: "commands/speckit.engloop.23-happy-minute.md"
       description: "Record a wonderful outcome and the readily available conditions worth remembering."

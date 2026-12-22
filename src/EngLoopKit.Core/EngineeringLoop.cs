@@ -44,8 +44,6 @@ public static class TransitionReasons
     public const string UnclassifiedReachability = "unclassified-reachability";
     public const string UnitTestsTooEarly = "unit-tests-too-early";
     public const string AmbiguousReachability = "ambiguous-reachability";
-    public const string MissingCurrentReadiness = "missing-current-readiness";
-    public const string StaleReadiness = "stale-readiness";
     public const string NoIncidentDemand = "no-incident-demand";
     public const string MissingDirectionConsultation = "missing-direction-consultation";
     public const string MissingLearningConsultation = "missing-learning-consultation";
@@ -81,6 +79,7 @@ public sealed record TransitionEvidence(
     bool ReadinessGatePass = false,
     bool IncidentDemand = false,
     bool IncidentStabilized = false,
+    bool IncidentMitigated = false,
     bool DirectionConsulted = false,
     bool LearningContextConsidered = false,
     bool SelectedIncidentSet = false,
@@ -171,6 +170,7 @@ public static class EngineeringLoop
             Readiness = null,
             IncidentDemandActive = false,
             IncidentStabilized = false,
+            IncidentMitigated = false,
             SelectedIncidentSet = false,
             RepairItemDemand = false,
             DirectionChangePending = false,
@@ -293,21 +293,18 @@ public static class EngineeringLoop
     private static TransitionResult Incident(EngineeringLoopState s, TransitionEvidence e)
     {
         if (!e.IncidentDemand) return TransitionResult.Reject(s, TransitionReasons.NoIncidentDemand, TransitionReasons.NoIncidentDemand);
-        var effectiveStage = EffectiveLastStage(s);
-        var steady = (effectiveStage is Stage.UnitTest or Stage.RefactorScan)
-                 && s.DeliveryCursor == DeliveryCursor.Ready
-                 && !s.DirectionChangePending
-                 && !s.ArchitectureImpactPending;
-        var repeated = effectiveStage == Stage.Incident;
-        if ((!steady && !repeated) || !s.HasCurrentReadinessPass()) return TransitionResult.Reject(s, s.Readiness is null ? TransitionReasons.MissingCurrentReadiness : TransitionReasons.StaleReadiness, TransitionReasons.MissingCurrentReadiness);
-        if (!e.DirectionConsulted) return TransitionResult.Reject(s, TransitionReasons.MissingDirectionConsultation, TransitionReasons.MissingDirectionConsultation);
-        if (!e.LearningContextConsidered) return TransitionResult.Reject(s, TransitionReasons.MissingLearningConsultation, TransitionReasons.MissingLearningConsultation);
-        return TransitionResult.Accept(s with { LastAcceptedStage = Stage.Incident, IncidentDemandActive = true, IncidentStabilized = e.IncidentStabilized });
+        if (e.IncidentStabilized && !e.DirectionConsulted) return TransitionResult.Reject(s, TransitionReasons.MissingDirectionConsultation, TransitionReasons.MissingDirectionConsultation);
+        if (e.IncidentStabilized && !e.LearningContextConsidered) return TransitionResult.Reject(s, TransitionReasons.MissingLearningConsultation, TransitionReasons.MissingLearningConsultation);
+        return TransitionResult.Accept(s with
+        {
+            LastAcceptedStage = Stage.Incident, IncidentDemandActive = true, IncidentStabilized = e.IncidentStabilized,
+            IncidentMitigated = e.IncidentMitigated, SelectedIncidentSet = false, RepairItemDemand = false,
+        });
     }
 
     private static TransitionResult Postmortem(EngineeringLoopState s, TransitionEvidence e)
     {
-        if (EffectiveLastStage(s) != Stage.Incident || !s.IncidentDemandActive || !s.IncidentStabilized || !e.SelectedIncidentSet) return TransitionResult.Reject(s, TransitionReasons.NoPostmortemSelection, TransitionReasons.NoPostmortemSelection);
+        if (EffectiveLastStage(s) != Stage.Incident || !s.IncidentDemandActive || !(s.IncidentStabilized || s.IncidentMitigated) || !e.SelectedIncidentSet) return TransitionResult.Reject(s, TransitionReasons.NoPostmortemSelection, TransitionReasons.NoPostmortemSelection);
         if (!e.DirectionConsulted) return TransitionResult.Reject(s, TransitionReasons.MissingDirectionConsultation, TransitionReasons.MissingDirectionConsultation);
         if (!e.LearningContextConsidered) return TransitionResult.Reject(s, TransitionReasons.MissingLearningConsultation, TransitionReasons.MissingLearningConsultation);
         if (!e.PostmortemLearningGatePass) return TransitionResult.Reject(s, TransitionReasons.MissingPostmortemLearningGate, TransitionReasons.MissingPostmortemLearningGate);
@@ -319,7 +316,7 @@ public static class EngineeringLoop
         var effectiveStage = EffectiveLastStage(s);
         if (effectiveStage != Stage.Postmortem || !s.SelectedIncidentSet || !e.RepairItemDemand) return TransitionResult.Reject(s, TransitionReasons.NoRepairDemand, TransitionReasons.NoRepairDemand);
         if (!e.RepairLearningContractCurrent) return TransitionResult.Reject(s, TransitionReasons.MissingRepairLearningContract, TransitionReasons.MissingRepairLearningContract);
-        var obligation = new RepairObligation($"RPI-{s.RepairObligations.Count + 1:D3}", false, false, false, false, false);
+        var obligation = new RepairObligation($"RPI-{s.RepairObligations.Count + 1:D3}");
         return TransitionResult.Accept(s with { LastAcceptedStage = Stage.Repair, RepairObligations = s.RepairObligations.Append(obligation).ToArray(), DeliveryCursor = DeliveryCursor.Architecture });
     }
 

@@ -9,8 +9,8 @@ Set-Location $root
 
 $destination = Join-Path $root 'tests/EngLoopKit.Loop.Generated'
 $temporary = Join-Path $root '.engloop/out/generated-suite-candidate'
-& (Join-Path $PSScriptRoot 'ensure-sek-v0.1.3.ps1') -Root $root
-if ($LASTEXITCODE -ne 0) { throw 'SEK v0.1.3 dependency preflight failed.' }
+& (Join-Path $PSScriptRoot 'ensure-sek-v0.1.4.ps1') -Root $root
+if ($LASTEXITCODE -ne 0) { throw 'SEK v0.1.4 dependency preflight failed.' }
 
 dotnet build 'EngLoopKit.slnx' -c Debug --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Current .slnx graph failed before SEK generation.' }
@@ -29,7 +29,7 @@ if (-not (Test-Path $generatedSource -PathType Leaf) -or -not (Test-Path $genera
 
 $generatedProjectText = Get-Content $generatedProject -Raw -Encoding UTF8
 if (([regex]::Matches($generatedProjectText, '<TargetFramework>net10\.0</TargetFramework>')).Count -ne 1) {
-    throw 'SEK v0.1.3 generated project is not natively net10.0.'
+    throw 'SEK v0.1.4 generated project is not natively net10.0.'
 }
 
 $sourceText = Get-Content $generatedSource -Raw -Encoding UTF8
@@ -44,9 +44,10 @@ $requiredOperationsEvidence = @(
     'Loop.ConsultLearnings',
     'Loop.ValidatePostmortemLearning',
     'Loop.ValidateRepairLearning',
-    'Incident requires current North Star consultation',
-    'Incident requires relevant learning consultation or explicit deferral',
-    'Postmortem learning validation requires a stabilized Incident',
+    'Loop.Mitigate',
+    'Incident requires user demand',
+    'Mitigation requires an open incident',
+    'Postmortem learning validation requires mitigation',
     'Postmortem requires validated pyramid disposition and provenance',
     'Repair learning validation requires a Postmortem',
     'Repair requires current Rule IDs and executable-gate acceptance'
@@ -98,9 +99,9 @@ if (-not $positiveMatch.Success -or -not $negativeMatch.Success) {
 $report = [pscustomobject]@{
     capturedAtUtc = (Get-Date).ToUniversalTime().ToString('o')
     generatedProject = 'tests/EngLoopKit.Loop.Generated/ModelProgramTests.csproj'
-    sekVersion = '0.1.3'
+    sekVersion = '0.1.4'
     targetFramework = 'net10.0'
-    sekToolSha256 = '5bda43161665fba562375023afe2c205fa2dfa3f765cf290336d32953f49ee36'
+    sekToolSha256 = '824049e99fb1e2c2163301ba8fadbedbf199adb985b0aeca4ea4d6e809c938f7'
     sourceSha256 = $sourceHash
     bindingAssets = $bindingHashes
     positiveTests = [int]$positiveMatch.Groups[1].Value

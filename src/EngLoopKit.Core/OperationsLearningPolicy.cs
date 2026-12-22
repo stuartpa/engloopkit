@@ -58,7 +58,10 @@ public sealed record PostmortemLearningContract(
     string RetrievalImpact,
     SekEscapeAnalysis SekEscape,
     IReadOnlyList<PyramidRuleDisposition> RuleDispositions,
-    IReadOnlyDictionary<string, RepairLearningContract> Repairs);
+    IReadOnlyDictionary<string, RepairLearningContract> Repairs)
+{
+    public IReadOnlyList<string> ConsultationChanges { get; init; } = [];
+}
 
 public sealed record OperationsLearningValidationResult(
     bool Passed,
@@ -78,14 +81,14 @@ public static class OperationsLearningPolicy
     private static readonly Regex RuleIdRegex = new(@"^RULE:(?<slug>[a-z0-9]+(?:-[a-z0-9]+)*)$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private static readonly Regex RpiRegex = new(@"^RPI\d{3}$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-    public static OperationsLearningValidationResult ValidatePostmortem(string repositoryRoot, string postmortemPath, bool forRepairRouting = false)
+    public static OperationsLearningValidationResult ValidatePostmortem(string repositoryRoot, string postmortemPath, bool forRepairRouting = false, bool recheckRepair = false)
     {
         try
         {
             var root = NormalizeRoot(repositoryRoot);
             var (_, full) = ResolveGovernedPath(root, postmortemPath, ".engloop/postmortems/", true);
             var incidentIds = ParseSelectedIncidentTable(File.ReadAllText(full)).Keys.ToArray();
-            return ValidatePostmortem(root, postmortemPath, incidentIds, forRepairRouting);
+            return ValidatePostmortem(root, postmortemPath, incidentIds, forRepairRouting, recheckRepair);
         }
         catch (Exception ex)
         {
@@ -97,7 +100,8 @@ public static class OperationsLearningPolicy
         string repositoryRoot,
         string postmortemPath,
         IReadOnlyCollection<string> selectedIncidentIds,
-        bool forRepairRouting = false)
+        bool forRepairRouting = false,
+        bool recheckRepair = false)
     {
         var failures = new List<string>();
         string root;
@@ -136,13 +140,15 @@ public static class OperationsLearningPolicy
         var learningsSha = learningsPath is null ? string.Empty : Sha256(learningsPath);
         var consultation = ExtractSection(text, "## Direction and Learning-Pyramid Consultation", ["## "]);
         RequireField(consultation, "North Star path", "NORTHSTAR.md", failures);
-        RequireHash(consultation, "North Star SHA-256", northstarSha, failures);
+        // Routes bind the consultation in the PM, not unrelated edits to the living documents.
+        List<string>? changes = forRepairRouting || recheckRepair ? [] : null;
+        northstarSha = ConsultationHash(consultation, "North Star SHA-256", northstarSha, failures, changes);
         RequireField(consultation, "Learnings index path", "LEARNINGS.md", failures);
-        RequireHash(consultation, "Learnings index SHA-256", learningsSha, failures);
+        learningsSha = ConsultationHash(consultation, "Learnings index SHA-256", learningsSha, failures, changes);
         var pyramidDigest = ComputePyramidDigest(root, postmortemId, failures);
-        RequireHash(consultation, "Pyramid digest", pyramidDigest, failures);
+        pyramidDigest = ConsultationHash(consultation, "Pyramid digest", pyramidDigest, failures, changes);
 
-        var incidents = ValidateSelectedIncidents(root, text, selectedIncidentIds, failures, forRepairRouting);
+        var incidents = ValidateSelectedIncidents(root, text, selectedIncidentIds, failures, forRepairRouting, changes);
         var directionAlignment = RequireEnumField(consultation, "Direction alignment", ["ALIGNED", "TENSION", "GAP"], failures);
         RequireSubstantiveField(consultation, "Direction decision", failures);
         var pyramidDecision = RequireEnumField(consultation, "Pyramid decision", ["UPDATED", "NO-CHANGE"], failures);
@@ -183,7 +189,14 @@ public static class OperationsLearningPolicy
             Path.Combine(root, ".engloop", "postmortems"),
             Path.Combine(root, ".engloop", "happy-minutes"));
         var pyramid = LearningsPyramidPolicy.Validate(learningsPath ?? Path.Combine(root, "LEARNINGS.md"), sources, cards);
-        failures.AddRange(pyramid.Failures.Select(failure => "pyramid-" + failure));
+        // A first incident can expose a gap before any learning has been accepted.
+        var firstGap = sources.Count == 0 && cards.Count == 0 && pyramidDecision == "NO-CHANGE"
+            && dispositions.All(item => item.Disposition == "MISSING" && item.SourceIds.Count == 0);
+        foreach (var failure in pyramid.Failures)
+        {
+            if (firstGap && failure is "missing-learning-sources" or "missing-learning-cards") continue;
+            failures.Add("pyramid-" + failure);
+        }
 
         if (pyramidDecision == "UPDATED")
         {
@@ -200,7 +213,7 @@ public static class OperationsLearningPolicy
 
         var semanticRuleChange = dispositions.Any(item => item.Disposition is "CONTRADICTED" or "MISSING") && pyramidDecision == "UPDATED";
         RecordFailure(failures, semanticRuleChange & retrievalImpact != "CHANGED", "retrieval-required-for-rule-change");
-        if (retrievalImpact == "CHANGED") ValidateRetrievalEvidence(root, retrievalEvidence, failures);
+        if (retrievalImpact == "CHANGED") ValidateRetrievalEvidence(root, retrievalEvidence, learningsSha, failures);
         else RecordFailure(failures, retrievalEvidence != "NOT-REQUIRED", "retrieval-evidence-must-be-not-required");
 
         var repairSection = ExtractSection(text, "## Repair Items", ["## "]);
@@ -223,11 +236,12 @@ public static class OperationsLearningPolicy
             retrievalImpact,
             sekEscape,
             dispositions,
-            repairs);
+            repairs) { ConsultationChanges = changes is null ? [] : Sorted(changes) };
         return Result(failures, contract);
     }
 
-    public static IncidentContextValidationResult ValidateIncidentContext(string repositoryRoot, string incidentPath, bool requireConsulted)
+    public static IncidentContextValidationResult ValidateIncidentContext(string repositoryRoot, string incidentPath, bool requireConsulted,
+        List<string>? consultationChanges = null)
     {
         var failures = new List<string>();
         try
@@ -241,17 +255,27 @@ public static class OperationsLearningPolicy
             var firstHeading = Regex.Match(text, @"(?m)^## ").Index;
             var prologue = firstHeading > 0 ? text[..firstHeading] : text;
             var status = ReadField(prologue, "Status").ToUpperInvariant();
-            RecordFailure(failures, status is not ("STABILIZED" or "RESOLVED"), "incident-not-stabilized");
-            RequireUniqueHeading(text, "## Verification (stability, not root-cause fix)", failures);
+            if (status == "MITIGATED")
+            {
+                RequireField(prologue, "Mitigation authority", "USER", failures);
+                var decision = ReadField(prologue, "Mitigation statement");
+                RecordFailure(failures, decision.Length == 0 || decision.StartsWith('<') || decision is "PENDING" or "NOT-REQUIRED",
+                    "incident-user-statement-missing");
+            }
+            else
+            {
+                RecordFailure(failures, status is not ("STABILIZED" or "RESOLVED"), "incident-not-stabilized");
+                RequireUniqueHeading(text, "## Verification (stability, not root-cause fix)", failures);
+                var verification = ExtractSection(text, "## Verification (stability, not root-cause fix)", ["## "]);
+                foreach (var check in new[] { "Health checks passing", "User workflows unblocked", "No fresh errors in the watch window" })
+                    RequireCheckedEvidence(verification, check, failures);
+            }
             RequireUniqueHeading(text, "## Direction and learning context", failures);
-            var verification = ExtractSection(text, "## Verification (stability, not root-cause fix)", ["## "]);
-            foreach (var check in new[] { "Health checks passing", "User workflows unblocked", "No fresh errors in the watch window" })
-                RequireCheckedEvidence(verification, check, failures);
             var directionSection = ExtractSection(text, "## Direction and learning context", ["## "]);
             RecordFailure(failures, string.IsNullOrWhiteSpace(directionSection), "incident-direction-learning-section-missing");
             var northstarPath = ResolveFixedRegularFile(root, "NORTHSTAR.md", failures, "northstar");
             var northstarSha = northstarPath is null ? string.Empty : Sha256(northstarPath);
-            RequireHash(directionSection, "North Star SHA-256", northstarSha, failures);
+            northstarSha = ConsultationHash(directionSection, "North Star SHA-256", northstarSha, failures, consultationChanges);
             var context = RequireEnumField(directionSection, "Learning context", ["CONSULTED", "DEFERRED"], failures);
             var rules = ParseRuleList(ReadField(directionSection, "Rule IDs"), true, "incident-rule-ids-invalid", failures);
             var sources = ParseSourceList(ReadField(directionSection, "Source IDs"), true, "incident-source-ids-invalid", failures);
@@ -272,9 +296,10 @@ public static class OperationsLearningPolicy
         }
     }
 
-    public static IncidentContextValidationResult ValidateIncidentContextForPostmortemAnalysis(string repositoryRoot, string incidentPath)
+    public static IncidentContextValidationResult ValidateIncidentContextForPostmortemAnalysis(string repositoryRoot, string incidentPath,
+        List<string>? consultationChanges = null)
     {
-        var result = ValidateIncidentContext(repositoryRoot, incidentPath, requireConsulted: true);
+        var result = ValidateIncidentContext(repositoryRoot, incidentPath, requireConsulted: true, consultationChanges);
         var failures = result.Failures
             .Where(failure => failure != "incident-not-stabilized"
                 && !failure.StartsWith("incident-stability-check-invalid:", StringComparison.Ordinal))
@@ -288,10 +313,9 @@ public static class OperationsLearningPolicy
         string rpiId,
         IReadOnlyCollection<string> suppliedRuleIds,
         string acceptancePath,
-        string phase,
-        bool currentReadinessPass)
+        string phase)
     {
-        var pmResult = ValidatePostmortem(repositoryRoot, postmortemPath, forRepairRouting: phase == "route");
+        var pmResult = ValidatePostmortem(repositoryRoot, postmortemPath, forRepairRouting: phase == "route", recheckRepair: true);
         var failures = new List<string>(pmResult.Failures);
         if (pmResult.Contract is null) return Result(failures);
         if (!pmResult.Contract.Repairs.TryGetValue(rpiId, out var repair))
@@ -317,7 +341,7 @@ public static class OperationsLearningPolicy
                 ValidateRouteRecord(element, relativeAcceptance, repair, failures);
                 ValidateRouteSupersession(root, element, relativeAcceptance, pmResult.Contract, repair, expectedRules, failures);
             }
-            else ValidateCloseRecord(root, element, relativeAcceptance, pmResult.Contract, repair, expectedRules, currentReadinessPass, failures);
+            else ValidateCloseRecord(root, element, relativeAcceptance, pmResult.Contract, repair, expectedRules, failures);
         }
         catch (Exception ex) { failures.Add("repair-acceptance-invalid:" + ex.Message); }
         return Result(failures, pmResult.Contract);
@@ -606,7 +630,7 @@ public static class OperationsLearningPolicy
     {
         if (!Directory.Exists(cardsRoot)) return Sha256Bytes([]);
         var builder = new StringBuilder();
-        foreach (var path in Directory.GetFiles(cardsRoot, "*.md", SearchOption.TopDirectoryOnly).OrderBy(path => path, StringComparer.Ordinal))
+        foreach (var path in Directory.GetFiles(cardsRoot, "*.md").Order(StringComparer.Ordinal))
             builder.Append(Path.GetFileName(path)).Append(':').Append(Sha256(path)).Append('\n');
         return Sha256Bytes(Encoding.UTF8.GetBytes(builder.ToString()));
     }
@@ -620,7 +644,8 @@ public static class OperationsLearningPolicy
             var learnings = ResolveFixedRegularFile(root, "LEARNINGS.md", localFailures, "learnings-index");
             if (learnings is not null) entries.Add("LEARNINGS.md:" + Sha256(learnings));
             var cardsRoot = Path.Combine(root, ".engloop", "learnings", "cards");
-            foreach (var path in Directory.GetFiles(cardsRoot, "*.md", SearchOption.TopDirectoryOnly).OrderBy(path => path, StringComparer.Ordinal))
+            var cards = Directory.Exists(cardsRoot) ? Directory.GetFiles(cardsRoot, "*.md") : [];
+            foreach (var path in cards.Order(StringComparer.Ordinal))
             {
                 RejectReparse(path, "card");
                 entries.Add(Path.GetRelativePath(root, path).Replace('\\', '/') + ":" + Sha256(path));
@@ -717,7 +742,8 @@ public static class OperationsLearningPolicy
         catch (Exception ex) { failures.Add("config-invalid:" + ex.Message); }
     }
 
-    private static IReadOnlyList<IncidentContextContract> ValidateSelectedIncidents(string root, string text, IReadOnlyCollection<string> selectedIncidentIds, List<string> failures, bool forRepairRouting = false)
+    private static IReadOnlyList<IncidentContextContract> ValidateSelectedIncidents(string root, string text, IReadOnlyCollection<string> selectedIncidentIds,
+        List<string> failures, bool forRepairRouting, List<string>? consultationChanges)
     {
         var requested = selectedIncidentIds.Select(value => value.Trim().ToUpperInvariant()).Where(value => value.Length > 0).ToArray();
         RecordFailure(failures, requested.Length == 0, "selected-incident-set-empty");
@@ -736,8 +762,8 @@ public static class OperationsLearningPolicy
                 RecordFailure(failures, !Path.GetFileName(full).StartsWith(id, StringComparison.Ordinal), $"incident-filename-id-mismatch:{id}");
                 RecordFailure(failures, !string.Equals(Sha256(full), row.Hash, StringComparison.Ordinal), $"incident-hash-mismatch:{id}");
                 var result = forRepairRouting
-                    ? ValidateIncidentContextForPostmortemAnalysis(root, relative)
-                    : ValidateIncidentContext(root, relative, true);
+                    ? ValidateIncidentContextForPostmortemAnalysis(root, relative, consultationChanges)
+                    : ValidateIncidentContext(root, relative, true, consultationChanges);
                 failures.AddRange(result.Failures.Select(failure => $"incident-{id}:{failure}"));
                 if (result.Contract is not null) contracts.Add(result.Contract);
             }
@@ -831,7 +857,7 @@ public static class OperationsLearningPolicy
         IReadOnlyList<string> cordPaths = [];
         if (applicability == "RELEVANT")
         {
-            RecordFailure(failures, version != "0.1.3" && !IsPinnedSek014(root, version), "sek-version-must-be-0.1.3");
+            RecordFailure(failures, version != "0.1.3" && !IsPinnedSek014(root, version), "sek-version-unsupported-or-unpinned");
             RecordFailure(failures, verificationClass != "STATEFUL-VERTICAL", "sek-relevant-requires-stateful-vertical");
             RecordFailure(failures, escapeClass == "NOT-RELEVANT", "sek-relevant-escape-class-invalid");
             RecordFailure(failures, !Regex.IsMatch(scenarioId, @"^SEK-SCENARIO:[a-z0-9]+(?:-[a-z0-9]+)*$", RegexOptions.CultureInvariant), "sek-scenario-id-invalid");
@@ -1027,11 +1053,15 @@ public static class OperationsLearningPolicy
             failures.Add("repair-route-supersession-original:" + failure);
     }
 
-    private static void ValidateCloseRecord(string root, JsonElement element, string closePath, PostmortemLearningContract pm, RepairLearningContract repair, IReadOnlyList<string> expectedRules, bool currentReadinessPass, List<string> failures)
+    private static void ValidateCloseRecord(string root, JsonElement element, string closePath, PostmortemLearningContract pm, RepairLearningContract repair, IReadOnlyList<string> expectedRules, List<string> failures)
     {
         RequireJsonString(element, "status", "CLOSED", failures);
         RecordFailure(failures, !closePath.EndsWith(".close.json", StringComparison.Ordinal), "repair-close-filename-invalid");
-        RecordFailure(failures, !currentReadinessPass, "repair-close-missing-current-readiness");
+        if (!element.TryGetProperty("complaintRetest", out var retest) || retest.ValueKind != JsonValueKind.Object
+            || !pm.Incidents.Any(i => i.IncidentId == ReadJsonString(retest, "incidentId"))
+            || ReadJsonString(retest, "verdict") != "verified"
+            || !IsSubstantive(ReadJsonString(retest, "observation")))
+            failures.Add("repair-close-complaint-retest-unverified");
         var routePath = ReadJsonString(element, "routePath");
         var routeHash = ReadJsonString(element, "routeSha256");
         RecordFailure(failures, routePath == closePath, "repair-close-must-not-overwrite-route");
@@ -1167,7 +1197,7 @@ public static class OperationsLearningPolicy
         catch (Exception ex) { failures.Add("historical-coverage-path-invalid:" + ex.Message); }
     }
 
-    private static void ValidateRetrievalEvidence(string root, string relativePath, List<string> failures)
+    private static void ValidateRetrievalEvidence(string root, string relativePath, string learningsSha, List<string> failures)
     {
         try
         {
@@ -1177,7 +1207,7 @@ public static class OperationsLearningPolicy
             var casesPath = ResolveReceiptInput(root, element, "casesPath", "casesSha256", failures);
             var observedPath = ResolveReceiptInput(root, element, "observedResultsPath", "observedResultsSha256", failures);
             if (casesPath is null || observedPath is null) return;
-            RecordFailure(failures, ReadJsonString(element, "learningsSha256") != Sha256(Path.Combine(root, "LEARNINGS.md")), "retrieval-learnings-hash-stale");
+            RecordFailure(failures, ReadJsonString(element, "learningsSha256") != learningsSha, "retrieval-learnings-hash-stale");
             RecordFailure(failures, ReadJsonString(element, "cardsDigest") != ComputeCardsDigest(Path.Combine(root, ".engloop", "learnings", "cards")), "retrieval-cards-digest-stale");
             failures.AddRange(RecomputeRetrieval(root, casesPath, observedPath).Select(failure => "retrieval-" + failure));
         }
@@ -1377,8 +1407,8 @@ public static class OperationsLearningPolicy
 
     private static string ReadField(string text, string name)
     {
-        var match = Regex.Match(text, @"(?m)^- \*\*" + Regex.Escape(name) + @":\*\*\s*(?<value>.+?)\s*$", RegexOptions.CultureInvariant);
-        return match.Success ? match.Groups["value"].Value.Trim().Trim('`') : string.Empty;
+        var matches = Regex.Matches(text, @"(?m)^- \*\*" + Regex.Escape(name) + @":\*\*[ \t]*(?<value>.*)$", RegexOptions.CultureInvariant);
+        return matches.Count == 1 ? matches[0].Groups["value"].Value.Trim().Trim('`') : string.Empty;
     }
 
     private static string RequireSubstantiveField(string text, string name, List<string> failures)
@@ -1400,10 +1430,17 @@ public static class OperationsLearningPolicy
         if (ReadField(text, name) != expected) failures.Add("invalid-field:" + ToKebab(name));
     }
 
-    private static void RequireHash(string text, string name, string expected, List<string> failures)
+    private static string ConsultationHash(string text, string name, string current, List<string> failures, List<string>? changes)
     {
         var value = ReadField(text, name).ToLowerInvariant();
-        if (value.Length != 64 || value != expected) failures.Add("stale-or-invalid-hash:" + ToKebab(name));
+        if (value == current && value.Length == 64) return current;
+        if (changes is not null && Regex.IsMatch(value, "^[a-f0-9]{64}$"))
+        {
+            changes.Add("consultation-changed:" + ToKebab(name));
+            return value;
+        }
+        failures.Add("stale-or-invalid-hash:" + ToKebab(name));
+        return current;
     }
 
     private static bool IsSubstantive(string value)

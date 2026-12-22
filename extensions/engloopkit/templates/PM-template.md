@@ -53,7 +53,7 @@ makes the class mechanically impossible.
 
 - **SEK applicability:** `<RELEVANT | NOT-RELEVANT>`
 - **SEK applicability rationale:** <why the incident cause should or should not have been captured by model-based testing>
-- **SEK version:** `<0.1.3 | NOT-REQUIRED>`
+- **SEK version:** `<0.1.4 | NOT-REQUIRED>`
 - **SEK verification class:** `<STATEFUL-VERTICAL | NON-STATEFUL-COMPONENT | INFRASTRUCTURE | DOCUMENTATION | EXTERNAL-DEPENDENCY>`
 - **SEK escape class:** `<MODEL-GAP | CORD-DOMAIN-GAP | CORD-SLICE-GAP | CORD-BOUND-GAP | BINDING-GAP | ORACLE-GAP | STALE-GENERATION | SEK-ENGINE-GAP | NOT-RELEVANT>`
 - **SEK scenario ID:** `<SEK-SCENARIO:brief-kebab-id | NOT-REQUIRED>`
@@ -63,7 +63,7 @@ makes the class mechanically impossible.
 - **Why SEK tests missed the incident:** <specific model, Cord, binding, oracle, freshness, engine, or artifact-class explanation>
 - **Required model/CORD repair:** <specific scenario/domain/slice/bound/oracle change | NOT-REQUIRED>
 
-Always decide applicability. When `RELEVANT`, inspect the installed SEK v0.1.3 skills,
+Always decide applicability. When `RELEVANT`, inspect the installed SEK v0.1.4 skills,
 current model, Cord, exploration, generated source, and replay evidence. Identify the
 missing incident scenario and why the existing proof admitted the escape. Do not blame
 "coverage" generically. When `NOT-RELEVANT`, give the exact artifact-class reason.
@@ -110,7 +110,7 @@ or
 
 > Each RPI must be specific enough to hand to `/speckit.engloop.22-repair`.
 
-| RPI | Description (ONE-AND-DONE) | Size (tiny/full) | Spec/tinyspec | Status |
+| RPI | Description (ONE-AND-DONE) | Size (tiny/full) | Bug, assessment or spec | Status |
 |---|---|---|---|---|
 | RPI001 | | | (pending) | OPEN |
 
@@ -130,7 +130,7 @@ or
 
 ## References
 
-- Incidents: docs/incidents/IN<..>.md
+- Incidents: .engloop/incidents/IN<..>.md
 - Architecture: ARC<..>
 - Recurrence of: <prior PM, if any>
 
@@ -139,4 +139,4 @@ or
 - [ ] ONE-AND-DONE fixes reviewed for structural soundness
 - [ ] Learnings accepted
 - [ ] Repair Items routed via `/speckit.engloop.22-repair`
-- [ ] Closed when all Repair Items verified in the target environment
+- [ ] Each repair closed separately on its own gate and verified original complaint retest

@@ -3,8 +3,8 @@ param(
     [string]$Root = (Join-Path $PSScriptRoot '..'),
     [string]$ToolNupkg,
     [string]$ExtensionArchive,
-    [string]$Version = '1.20.0',
-    [string]$SpecKitVersion = '0.12.4',
+    [string]$Version = '1.21.0',
+    [string]$SpecKitVersion = '1.5.1',
     [switch]$KeepWork
 )
 
@@ -17,6 +17,7 @@ if ($LASTEXITCODE -ne 0 -or $actualSpecKitVersion -ne "specify $SpecKitVersion")
 }
 
 $repoRoot = (Resolve-Path $Root).Path
+$sekAssets = Join-Path $repoRoot '.engloop/out/sek-v0.1.4-assets'
 $toolNupkg = (Resolve-Path $ToolNupkg).Path
 $extensionArchive = (Resolve-Path $ExtensionArchive).Path
 $work = Join-Path ([IO.Path]::GetTempPath()) ('elk-overlay-integration-' + [Guid]::NewGuid().ToString('N'))
@@ -25,7 +26,9 @@ $source = Join-Path $work 'source'
 $target = Join-Path $work 'target'
 $driver = Join-Path $work 'driver'
 $previousDotNetCliHome = $env:DOTNET_CLI_HOME
+$previousPackages = $env:NUGET_PACKAGES
 $env:DOTNET_CLI_HOME = Join-Path $work '.dotnet-home'
+$env:NUGET_PACKAGES = Join-Path $work 'packages'
 $archive = Join-Path $work 'private-overlay.zip'
 $coexist = Join-Path $work 'coexist'
 
@@ -61,19 +64,6 @@ function Invoke-ExpectedFailure {
     }
 }
 
-function Clear-ExactToolCache {
-    param([string]$PackageId, [string]$PackageVersion)
-    $globalPackages = if ($env:NUGET_PACKAGES) {
-        $env:NUGET_PACKAGES
-    }
-    else {
-        Join-Path $env:USERPROFILE '.nuget\packages'
-    }
-    $cachePath = Join-Path $globalPackages (Join-Path $PackageId.ToLowerInvariant() $PackageVersion.ToLowerInvariant())
-    if (Test-Path $cachePath) {
-        Remove-Item $cachePath -Recurse -Force
-    }
-}
 
 try {
     New-Item -ItemType Directory -Path $work -Force | Out-Null
@@ -89,15 +79,14 @@ try {
     Invoke-Checked git $source @('push', '-u', 'origin', 'main')
 
     New-Item -ItemType Directory -Path $driver -Force | Out-Null
-    Clear-ExactToolCache -PackageId 'engloopkit' -PackageVersion $Version
     $driverToolPath = Join-Path $driver 'tools'
     New-Item -ItemType Directory -Path $driverToolPath -Force | Out-Null
-    Invoke-Checked dotnet $driver @('tool', 'install', 'engloopkit', '--version', $Version, '--add-source', (Split-Path $toolNupkg -Parent), '--tool-path', $driverToolPath, '--no-cache')
+    Invoke-Checked dotnet $driver @('tool', 'install', 'engloopkit', '--version', $Version, '--source', (Split-Path $toolNupkg -Parent), '--tool-path', $driverToolPath, '--no-cache')
     $driverToolName = if ($IsWindows) { 'engloopkit.exe' } else { 'engloopkit' }
     $driverTool = Join-Path $driverToolPath $driverToolName
     if (-not (Test-Path -LiteralPath $driverTool -PathType Leaf)) { throw "Overlay driver tool executable missing: $driverTool" }
 
-    Invoke-Checked $driverTool $driver @('overlay', 'install', '--mode', 'overlay', '--root', $source, '--product-id', 'overlay-test', '--repository-id', 'overlay-test-repository', '--tool-version', $Version, '--tool-nupkg', $toolNupkg, '--extension-archive', $extensionArchive)
+    Invoke-Checked $driverTool $driver @('overlay', 'install', '--mode', 'overlay', '--root', $source, '--product-id', 'overlay-test', '--repository-id', 'overlay-test-repository', '--tool-version', $Version, '--tool-nupkg', $toolNupkg, '--extension-archive', $extensionArchive, '--sek-assets', $sekAssets, '--with-processes')
     Invoke-Checked dotnet $source @('tool', 'run', 'engloopkit', '--', 'overlay', 'verify', '--root', $source)
 
     # Runtime ownership selected after installation must be registered before creation.
@@ -162,7 +151,7 @@ try {
     Invoke-Checked git $work @('clone', '--branch', 'main', $bare, $coexist)
     Invoke-Checked git $coexist @('config', 'user.email', 'overlay@example.invalid')
     Invoke-Checked git $coexist @('config', 'user.name', 'Overlay Test')
-    Invoke-Checked specify $coexist @('init', '--here', '--force', '--integration', 'copilot', '--script', 'ps', '--ignore-agent-tools')
+    Invoke-Checked specify $coexist @('init', '--here', '--force', '--integration', 'copilot', '--script', 'ps', '--ignore-agent-tools', '--integration-options', '--commands --events false')
     $agents = Join-Path $coexist '.github/agents'
     New-Item -ItemType Directory -Path $agents -Force | Out-Null
     $existingAgent = Join-Path $agents 'existing.agent.md'
@@ -186,7 +175,7 @@ try {
     Set-Content $prePush $lfsHook -NoNewline -Encoding utf8
     $lfsHookBytes = [IO.File]::ReadAllBytes($prePush)
 
-    Invoke-Checked $driverTool $driver @('overlay', 'install', '--mode', 'overlay', '--host-mode', 'coexist', '--root', $coexist, '--product-id', 'overlay-test', '--repository-id', 'overlay-test-repository', '--tool-version', $Version, '--tool-nupkg', $toolNupkg, '--extension-archive', $extensionArchive)
+    Invoke-Checked $driverTool $driver @('overlay', 'install', '--mode', 'overlay', '--host-mode', 'coexist', '--root', $coexist, '--product-id', 'overlay-test', '--repository-id', 'overlay-test-repository', '--tool-version', $Version, '--tool-nupkg', $toolNupkg, '--extension-archive', $extensionArchive, '--sek-assets', $sekAssets)
     Invoke-Checked dotnet $coexist @('tool', 'run', 'engloopkit', '--', 'overlay', 'verify', '--root', $coexist)
     if (-not ([System.Linq.Enumerable]::SequenceEqual([IO.File]::ReadAllBytes($existingAgent), $existingBytes)) -or -not ([System.Linq.Enumerable]::SequenceEqual([IO.File]::ReadAllBytes($localAgent), $localBytes))) {
         throw 'Coexistence changed a repository-owned agent file.'
@@ -220,6 +209,7 @@ try {
 }
 finally {
     $env:DOTNET_CLI_HOME = $previousDotNetCliHome
+    $env:NUGET_PACKAGES = $previousPackages
     if (-not $KeepWork -and (Test-Path $work)) {
         Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
     }

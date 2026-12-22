@@ -139,7 +139,7 @@ public sealed class OperationsLearningPolicyTests : IDisposable
         Assert.Equal("CORD-DOMAIN-GAP", result.Contract.SekEscape.EscapeClass);
         Assert.Equal("SEK-SCENARIO:silent-fallback", result.Contract.SekEscape.ScenarioId);
         WriteRoute(result.Contract);
-        var route = OperationsLearningPolicy.ValidateRepairAcceptance(_root, path, "RPI001", ["RULE:reliability"], RoutePath, "route", currentReadinessPass: false);
+        var route = OperationsLearningPolicy.ValidateRepairAcceptance(_root, path, "RPI001", ["RULE:reliability"], RoutePath, "route");
         Assert.True(route.Passed, string.Join(Environment.NewLine, route.Failures));
 
         File.Delete(Full("model/Config.cord"));
@@ -170,7 +170,7 @@ public sealed class OperationsLearningPolicyTests : IDisposable
             Assert.Contains(result.Failures, failure => failure.Contains(expected, StringComparison.Ordinal));
         }
 
-        Reject(true, "- **SEK version:** `0.1.3`", "- **SEK version:** `0.1.2`", "sek-version-must-be-0.1.3");
+        Reject(true, "- **SEK version:** `0.1.3`", "- **SEK version:** `0.1.2`", "sek-version-unsupported-or-unpinned");
         Reject(true, "- **SEK verification class:** `STATEFUL-VERTICAL`", "- **SEK verification class:** `INFRASTRUCTURE`", "sek-relevant-requires-stateful-vertical");
         Reject(true, "- **SEK escape class:** `CORD-DOMAIN-GAP`", "- **SEK escape class:** `NOT-RELEVANT`", "sek-relevant-escape-class-invalid");
         Reject(true, "- **SEK scenario ID:** `SEK-SCENARIO:silent-fallback`", "- **SEK scenario ID:** `bad`", "sek-scenario-id-invalid");
@@ -213,17 +213,56 @@ public sealed class OperationsLearningPolicyTests : IDisposable
         var result = OperationsLearningPolicy.ValidatePostmortem(_root, path, ["IN005"]);
 
         Assert.Equal(accepted, result.Passed);
-        if (!accepted) Assert.Contains("sek-version-must-be-0.1.3", result.Failures);
+        if (!accepted) Assert.Contains("sek-version-unsupported-or-unpinned", result.Failures);
     }
 
     [Fact]
-    public void ToolExecutesExactGate_andCloseRequiresImmutableRouteReceiptAndReadiness()
+    public void FirstPostmortem_canRecordAnExplicitGapWithoutInventingPriorLearning()
     {
+        File.Delete(Full(".engloop/postmortems/PM001_prior.md"));
+        File.Delete(Full(".engloop/learnings/cards/reliability.md"));
+        Directory.Delete(Full(".engloop/learnings/cards"));
+        File.WriteAllText(Full("LEARNINGS.md"), "# Learnings\n");
+        File.WriteAllText(Full(IncidentPath), File.ReadAllText(Full(IncidentPath))
+            .Replace("RULE:reliability", "NONE").Replace("PM001/LEARN001", "NONE"));
+        var path = WritePostmortem(PyramidMode.NoChange);
+        var pm = File.ReadAllText(Full(path))
+            .Replace("`reliability` | `PM001/LEARN001` | `CONTRADICTED`", "- | NONE | `MISSING`")
+            .Replace("The existing PM001 reliability rule already captures the class; this PM adds only repair enforcement evidence.",
+                "The first report establishes a gap, but there is no accepted source yet.");
+        File.WriteAllText(Full(path), pm);
+        var result = OperationsLearningPolicy.ValidatePostmortem(_root, path, ["IN005"]);
+        Assert.True(result.Passed, string.Join(',', result.Failures));
+        File.WriteAllText(Full(path), pm.Replace("`MISSING`", "`REINFORCED`"));
+        Assert.False(OperationsLearningPolicy.ValidatePostmortem(_root, path, ["IN005"]).Passed);
+    }
+
+    [Fact]
+    public void UserMitigation_andOverlappingPostmortems_allowAnIndependentlyVerifiedRepair()
+    {
+        var incident = File.ReadAllText(Full(IncidentPath))
+            .Replace("**Status:** STABILIZED", "**Status:** MITIGATED\n- **Mitigation authority:** USER\n- **Mitigation statement:** It's mitigated.")
+            .Replace("[x]", "[ ]");
+        File.WriteAllText(Full(IncidentPath), incident);
         var pmPath = WritePostmortem(PyramidMode.NoChange);
         var pm = OperationsLearningPolicy.ValidatePostmortem(_root, pmPath, ["IN005"]);
         Assert.True(pm.Passed, string.Join(Environment.NewLine, pm.Failures));
-        WriteRoute(pm.Contract!);
-        WriteReadiness();
+        Assert.NotNull(pm.Contract);
+        WriteRoute(pm.Contract);
+        var routeSha = Sha(Full(RoutePath));
+        File.WriteAllText(Full(".engloop/incidents/IN006-other.md"), incident.Replace("IN005", "IN006"));
+        File.WriteAllText(Full(".engloop/postmortems/PM006-other.md"), File.ReadAllText(Full(pmPath))
+            .Replace("PM005", "PM006").Replace("IN005", "IN006").Replace("IN006_synthetic", "IN006-other")
+            .Replace(Sha(Full(IncidentPath)), Sha(Full(".engloop/incidents/IN006-other.md")))
+            .Replace(pm.Contract.PyramidDigest, OperationsLearningPolicy.ComputePyramidDigest(_root, "PM006")));
+        var second = OperationsLearningPolicy.ValidatePostmortem(_root, ".engloop/postmortems/PM006-other.md", ["IN006"]);
+        Assert.True(second.Passed, string.Join(',', second.Failures));
+        File.AppendAllText(Full("NORTHSTAR.md"), "\nClarified the next supported workflow.\n");
+        File.AppendAllText(Full("LEARNINGS.md"), "\nAnother report was analyzed.\n");
+        var route = OperationsLearningPolicy.ValidateRepairAcceptance(_root, pmPath, "RPI001", ["RULE:reliability"], RoutePath, "route");
+        Assert.True(route.Passed, string.Join(',', route.Failures));
+        Assert.Equal(3, route.Contract!.ConsultationChanges.Count);
+        Assert.False(File.Exists(Full(".engloop/readiness/current.json")));
         Assert.Equal(0, Program.Main(["repair-gate", "execute", "--root", _root, "--postmortem", pmPath, "--rpi", "RPI001", "--rules", "RULE:reliability", "--route", RoutePath, "--receipt", ReceiptPath]));
         using var receipt = JsonDocument.Parse(File.ReadAllText(Full(ReceiptPath)));
         var started = receipt.RootElement.GetProperty("startedAtUtc").GetDateTimeOffset();
@@ -235,10 +274,24 @@ public sealed class OperationsLearningPolicyTests : IDisposable
         Assert.False(receipt.RootElement.GetProperty("logOverflow").GetBoolean());
         WriteClose(pm.Contract!);
         Assert.Equal(0, ValidationCommands.ValidateRepairLearning(["--root", _root, "--phase", "close", "--postmortem", pmPath, "--rpi", "RPI001", "--rules", "RULE:reliability", "--acceptance", ClosePath]));
+        Assert.Equal(routeSha, Sha(Full(RoutePath)));
 
         var routeText = File.ReadAllText(Full(RoutePath));
         File.WriteAllText(Full(RoutePath), routeText + " ");
         Assert.NotEqual(0, ValidationCommands.ValidateRepairLearning(["--root", _root, "--phase", "close", "--postmortem", pmPath, "--rpi", "RPI001", "--rules", "RULE:reliability", "--acceptance", ClosePath]));
+    }
+
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("AGENT", "I recommend mitigation")]
+    [InlineData("USER", "PENDING")]
+    [InlineData("USER", "")]
+    public void MitigationRequiresTheUsersRecordedDecision(string authority, string statement)
+    {
+        var text = File.ReadAllText(Full(IncidentPath)).Replace("**Status:** STABILIZED",
+            $"**Status:** MITIGATED\n- **Mitigation authority:** {authority}\n- **Mitigation statement:** {statement}");
+        File.WriteAllText(Full(IncidentPath), text);
+        Assert.False(OperationsLearningPolicy.ValidateIncidentContext(_root, IncidentPath, true).Passed);
     }
 
     [Theory]
@@ -470,7 +523,7 @@ public sealed class OperationsLearningPolicyTests : IDisposable
             case "route": descriptor["routeSha256"] = new string('0', 64); break;
             case "rules": descriptor["ruleIds"] = new JsonArray("RULE:other"); break;
             case "input": File.AppendAllText(Full("phase.ps1"), "changed"); break;
-            case "tool-version": descriptor["toolIdentities"]![0]!["version"] = "0.1.4"; break;
+            case "tool-version": descriptor["toolIdentities"]![0]!["version"] = "0.1.5"; break;
             case "tools-empty": descriptor["toolIdentities"] = new JsonArray(); break;
             case "tool-command-empty": descriptor["toolIdentities"]![0]!["command"] = ""; break;
             case "tool-command-duplicate": descriptor["toolIdentities"]!.AsArray().Add(descriptor["toolIdentities"]![0]!.DeepClone()); break;
@@ -523,7 +576,7 @@ public sealed class OperationsLearningPolicyTests : IDisposable
         var pm = OperationsLearningPolicy.ValidatePostmortem(_root, pmPath, ["IN005"]).Contract!;
         WriteRoute(pm);
         var expectation = WriteProofReportFixture();
-        var descriptorPath = WriteNativeProofContract(pm, expectation);
+        var descriptorPath = WriteNativeProofContract(pm, expectation, restore: true);
         var originalPm = Sha(Full(pmPath));
         var originalRoute = Sha(Full(RoutePath));
         var descriptor = OperationsLearningPolicy.ValidateRepairProofContract(_root, descriptorPath, pm, pm.Repairs["RPI001"], originalRoute);
@@ -564,7 +617,7 @@ public sealed class OperationsLearningPolicyTests : IDisposable
         receipt["structuredAdequacy"] = "PASS";
         File.WriteAllText(Full(ReceiptPath), receipt.ToJsonString());
         WriteClose(pm);
-        var result = OperationsLearningPolicy.ValidateRepairAcceptance(_root, pmPath, "RPI001", ["RULE:reliability"], ClosePath, "close", true);
+        var result = OperationsLearningPolicy.ValidateRepairAcceptance(_root, pmPath, "RPI001", ["RULE:reliability"], ClosePath, "close");
         Assert.Contains("legacy-receipt-cannot-assert-structured-adequacy", result.Failures);
     }
 
@@ -575,8 +628,8 @@ public sealed class OperationsLearningPolicyTests : IDisposable
         var pm = OperationsLearningPolicy.ValidatePostmortem(_root, pmPath, ["IN005"]).Contract!;
         WriteRoute(pm);
         var cache = Environment.GetEnvironmentVariable("NUGET_PACKAGES") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages");
-        var expectation = WriteProofReportFixture(Path.Combine(cache, "specexplorerkit.tool", "0.1.3", "tools", "net10.0", "any", "sek.dll"));
-        var descriptorPath = WriteNativeProofContract(pm, expectation);
+        var expectation = WriteProofReportFixture(Path.Combine(cache, "specexplorerkit.tool", "0.1.4", "tools", "net10.0", "any", "sek.dll"));
+        var descriptorPath = WriteNativeProofContract(pm, expectation, restore: true);
         Assert.Equal(0, ValidationCommands.ExecuteRepairGate(["execute", "--root", _root, "--postmortem", pmPath,
             "--rpi", "RPI001", "--rules", "RULE:reliability", "--route", RoutePath, "--receipt", ReceiptPath]));
         var receipt = JsonNode.Parse(File.ReadAllText(Full(ReceiptPath)))!;
@@ -620,7 +673,7 @@ public sealed class OperationsLearningPolicyTests : IDisposable
         close["proofContractSha256"] = descriptorHash;
         File.WriteAllText(Full(ClosePath), close.ToJsonString());
         var originalClose = close.ToJsonString();
-        OperationsLearningValidationResult Validate() => OperationsLearningPolicy.ValidateRepairAcceptance(_root, pmPath, "RPI001", ["RULE:reliability"], ClosePath, "close", true);
+        OperationsLearningValidationResult Validate() => OperationsLearningPolicy.ValidateRepairAcceptance(_root, pmPath, "RPI001", ["RULE:reliability"], ClosePath, "close");
         Assert.True(Validate().Passed, string.Join(',', Validate().Failures));
         close.Remove("proofContractSha256");
         File.WriteAllText(Full(ClosePath), close.ToJsonString());
@@ -668,24 +721,33 @@ public sealed class OperationsLearningPolicyTests : IDisposable
             expectedMachine = "Main", expectedPositiveIds = new[] { "legal" }, expectedRejectionIds = new[] { "reject" }, inputFingerprint = fingerprint })!.AsObject();
     }
 
-    private string WriteNativeProofContract(PostmortemLearningContract pm, JsonObject expectation)
+    private string WriteNativeProofContract(PostmortemLearningContract pm, JsonObject expectation, bool restore = false)
     {
         var cache = Environment.GetEnvironmentVariable("NUGET_PACKAGES") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages");
-        var nativePackage = Path.Combine(cache, "specexplorerkit.tool", "0.1.3");
+        var nativePackage = Path.Combine(cache, "specexplorerkit.tool", "0.1.4");
         var assembly = Path.Combine(nativePackage, "tools", "net10.0", "any", "sek.dll");
         Directory.CreateDirectory(Full(".config"));
         Directory.CreateDirectory(Full("tools"));
         File.WriteAllText(Full(".config/dotnet-tools.json"), """
-            {"version":1,"isRoot":true,"tools":{"specexplorerkit.tool":{"version":"0.1.3","commands":["sek"]}}}
+            {"version":1,"isRoot":true,"tools":{"specexplorerkit.tool":{"version":"0.1.4","commands":["sek"]}}}
             """);
-        File.Copy(Path.Combine(nativePackage, "specexplorerkit.tool.0.1.3.nupkg"), Full("tools/sek.nupkg"));
+        File.Copy(Path.Combine(nativePackage, "specexplorerkit.tool.0.1.4.nupkg"), Full("tools/sek.nupkg"));
+        if (restore)
+        {
+            var start = new ProcessStartInfo("dotnet") { WorkingDirectory = _root, UseShellExecute = false };
+            foreach (var arg in new[] { "tool", "restore", "--add-source", nativePackage }) start.ArgumentList.Add(arg);
+            using var process = Process.Start(start)!;
+            process.WaitForExit();
+            Assert.Equal(0, process.ExitCode);
+        }
         expectation["toolAssemblyPath"] = assembly;
         File.WriteAllText(Full("phase.ps1"), "Set-Content .engloop/out/phase.txt 'completed'; Write-Output 'phase pass'\n");
         var descriptor = new {
             schemaVersion = "1.0", artifactType = "repair-proof-contract", postmortemSha256 = pm.Sha256, rpiId = "RPI001",
+            sekVersionSupplement = new { priorVersion = "0.1.3", version = "0.1.4", postmortemSha256 = pm.Sha256, routeSha256 = Sha(Full(RoutePath)) },
             ruleIds = pm.Repairs["RPI001"].RuleIds, executableGateDigest = pm.Repairs["RPI001"].ExecutableGateDigest, routeSha256 = Sha(Full(RoutePath)),
             declaredInputs = new Dictionary<string, string> { ["phase.ps1"] = Sha(Full("phase.ps1")), ["model/proof.json"] = Sha(Full("model/proof.json")) },
-            toolIdentities = new[] { new { command = "sek", packageId = "specexplorerkit.tool", version = "0.1.3",
+            toolIdentities = new[] { new { command = "sek", packageId = "specexplorerkit.tool", version = "0.1.4",
                 manifestPath = ".config/dotnet-tools.json", manifestSha256 = Sha(Full(".config/dotnet-tools.json")), packagePath = "tools/sek.nupkg", packageSha256 = Sha(Full("tools/sek.nupkg")),
                 assemblyPath = assembly, assemblySha256 = Sha(assembly) } },
             phases = new object[] {
@@ -1028,7 +1090,7 @@ public sealed class OperationsLearningPolicyTests : IDisposable
             var close = JsonNode.Parse(closeOriginal)!.AsObject();
             mutate(close);
             File.WriteAllText(Full(ClosePath), close.ToJsonString());
-            var result = OperationsLearningPolicy.ValidateRepairAcceptance(_root, pmPath, "RPI001", ["RULE:reliability"], ClosePath, "close", true);
+            var result = OperationsLearningPolicy.ValidateRepairAcceptance(_root, pmPath, "RPI001", ["RULE:reliability"], ClosePath, "close");
             Assert.Contains(result.Failures, failure => failure.Contains(expected, StringComparison.Ordinal));
         }
 
@@ -1041,7 +1103,7 @@ public sealed class OperationsLearningPolicyTests : IDisposable
             var close = JsonNode.Parse(closeOriginal)!.AsObject();
             close["gateReceiptSha256"] = Sha(Full(ReceiptPath));
             File.WriteAllText(Full(ClosePath), close.ToJsonString());
-            var result = OperationsLearningPolicy.ValidateRepairAcceptance(_root, pmPath, "RPI001", ["RULE:reliability"], ClosePath, "close", true);
+            var result = OperationsLearningPolicy.ValidateRepairAcceptance(_root, pmPath, "RPI001", ["RULE:reliability"], ClosePath, "close");
             Assert.Contains(result.Failures, failure => failure.Contains(expected, StringComparison.Ordinal));
         }
 
@@ -1059,7 +1121,7 @@ public sealed class OperationsLearningPolicyTests : IDisposable
             close["routeSha256"] = routeHash;
             close["gateReceiptSha256"] = Sha(Full(ReceiptPath));
             File.WriteAllText(Full(ClosePath), close.ToJsonString());
-            var result = OperationsLearningPolicy.ValidateRepairAcceptance(_root, pmPath, "RPI001", ["RULE:reliability"], ClosePath, "close", true);
+            var result = OperationsLearningPolicy.ValidateRepairAcceptance(_root, pmPath, "RPI001", ["RULE:reliability"], ClosePath, "close");
             Assert.Contains(result.Failures, failure => failure.Contains(expected, StringComparison.Ordinal));
         }
 
@@ -1073,6 +1135,11 @@ public sealed class OperationsLearningPolicyTests : IDisposable
         RejectClose(close => close["routeSha256"] = new string('0', 64), "route-reference-hash-mismatch");
         RejectClose(close => close["gateReceiptSha256"] = new string('0', 64), "gate-receipt-hash-mismatch");
         RejectClose(close => close["routePath"] = ClosePath, "repair-close-must-not-overwrite-route");
+        RejectClose(close => close.Remove("complaintRetest"), "complaint-retest-unverified");
+        foreach (var verdict in new[] { "partial", "failed", "skipped" })
+            RejectClose(close => close["complaintRetest"]!["verdict"] = verdict, "complaint-retest-unverified");
+        RejectClose(close => close["complaintRetest"]!["incidentId"] = "IN999", "complaint-retest-unverified");
+        RejectClose(close => close["complaintRetest"]!["observation"] = "OK", "complaint-retest-unverified");
 
         RejectRoute(route => route["status"] = "OPEN", "status");
         RejectRoute(route => route["executableGateDigest"] = new string('0', 64), "executableGateDigest");
@@ -1335,6 +1402,8 @@ public sealed class OperationsLearningPolicyTests : IDisposable
         var payload = new
         {
             schemaVersion = "1.0", artifactType = "repair-learning-close", phase = "close",
+            complaintRetest = new { incidentId = "IN005", verdict = "verified",
+                observation = "Replayed the original fallback request and observed an explicit rejection." },
             postmortemPath = pm.RelativePath, postmortemSha256 = pm.Sha256, rpiId = "RPI001",
             ruleIds = repair.RuleIds, northstarSha256 = pm.NorthstarSha256, learningsSha256 = pm.LearningsSha256,
             pyramidDigest = pm.PyramidDigest, gateProves = repair.GateProves,

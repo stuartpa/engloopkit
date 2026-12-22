@@ -102,12 +102,13 @@ public sealed class CommandSurfaceTests
 
             if (id == "speckit.engloop.21-postmortem")
             {
-                Assert.Contains("ELK_TRUSTED_AUTOPILOT_REPAIR_CONTINUATION", File.ReadAllText(file), StringComparison.Ordinal);
                 Assert.Equal(["speckit.engloop.22-repair", "speckit.engloop.42-learnings-pyramid"], localEdges);
             }
 
             if (id == "speckit.engloop.20-incident")
-                Assert.Contains("ELK_TRUSTED_AUTOPILOT_POSTMORTEM_CONTINUATION", File.ReadAllText(file), StringComparison.Ordinal);
+                Assert.Equal(["speckit.engloop.21-postmortem"], localEdges);
+
+            Assert.DoesNotContain("ELK_TRUSTED_AUTOPILOT", File.ReadAllText(file), StringComparison.Ordinal);
 
         }
 
@@ -115,40 +116,37 @@ public sealed class CommandSurfaceTests
     }
 
     [Fact]
-    public void OperationsCommands_distinguishMissingHooksFromActiveCollectorAndContinueEvidenceCapture()
+    public void OperationsCommands_gateClaimsWithExplicitValidatorsNeverNavigation()
     {
-        var incident = File.ReadAllText(Path.Combine(CommandsDir, "speckit.engloop.20-incident.md"));
-        var postmortem = File.ReadAllText(Path.Combine(CommandsDir, "speckit.engloop.21-postmortem.md"));
-        var repair = File.ReadAllText(Path.Combine(CommandsDir, "speckit.engloop.22-repair.md"));
-        Assert.Contains("## Missing Native Hooks", incident, StringComparison.Ordinal);
-        Assert.Contains("audited operator-command", incident, StringComparison.Ordinal);
-        Assert.Contains("Persist the new incident evidence before handing off", incident, StringComparison.Ordinal);
-        Assert.Contains("`create_file`", incident, StringComparison.Ordinal);
-        var postmortemContract = System.Text.RegularExpressions.Regex.Replace(postmortem, @"\s+", " ");
-    Assert.Contains("When a native hook actually emits", postmortemContract, StringComparison.Ordinal);
-    Assert.DoesNotContain("whether or not a hook emits", postmortemContract, StringComparison.Ordinal);
-        Assert.Contains("For this active Stage 21 collector's protected operations, use `read`, `search`, and `vscode_askQuestions`", postmortemContract, StringComparison.Ordinal);
-        Assert.Contains("Do not infer that this definition is the active agent merely because it was read.", postmortemContract, StringComparison.Ordinal);
-        Assert.Contains("Separately explicit user authorization to maintain ELK in its own repository does not require downstream repair-source scope.", postmortemContract, StringComparison.Ordinal);
-        Assert.Contains("is not an exception to an active hook denial.", postmortemContract, StringComparison.Ordinal);
-        var repairContract = System.Text.RegularExpressions.Regex.Replace(repair, @"\s+", " ");
-        Assert.Contains("Accepted repair routing/closure requires the `OPERATIONS_LEARNING_GUARD_ACTIVE mode=repair` and `OPERATIONS_LEARNING_SCOPE_ACTIVE mode=repair` hook markers.", repairContract, StringComparison.Ordinal);
-        Assert.Contains("bind explicit inputs matching the selected PM's `RPIxxx learning contract` exactly", repairContract, StringComparison.Ordinal);
-        Assert.Contains("do not invent rule IDs, acceptance paths, or PASS evidence.", repairContract, StringComparison.Ordinal);
-        Assert.Contains("Stage 08 gates readiness and formal closure, not independently authorized repair deployment.", repairContract, StringComparison.Ordinal);
-        Assert.Contains("nativeSession=false", postmortem, StringComparison.Ordinal);
-        Assert.Contains("nativeSession=false", repair, StringComparison.Ordinal);
-        Assert.Contains("never borrow a historical route", repair, StringComparison.Ordinal);
-        Assert.Contains("An unrelated dirty worktree is not a deployment blocker", repair, StringComparison.Ordinal);
-        Assert.Contains("The allocator treats the registry as a lower bound", postmortem, StringComparison.Ordinal);
+        var expectations = new Dictionary<string, string>
+        {
+            ["speckit.engloop.20-incident.md"] = "validate incident-context",
+            ["speckit.engloop.21-postmortem.md"] = "validate postmortem-learning",
+            ["speckit.engloop.22-repair.md"] = "validate repair-learning",
+        };
+        foreach (var (file, validator) in expectations)
+        {
+            var text = BundleConformanceTests.StageText(Path.GetFileNameWithoutExtension(file));
+            Assert.Contains(validator, text, StringComparison.Ordinal);
+            Assert.Contains("## Navigation", text, StringComparison.Ordinal);
+            Assert.Contains("never navigation", text, StringComparison.Ordinal);
+            foreach (var hookMachinery in new[] { "operations-hook", "postmortem-route", "OPERATIONS_LEARNING_", "nativeSession", "PreToolUse", "UserPromptSubmit" })
+                Assert.DoesNotContain(hookMachinery, text, StringComparison.Ordinal);
+        }
+
+        var repair = BundleConformanceTests.StageText("speckit.engloop.22-repair");
+        Assert.Contains("repair-gate execute", repair, StringComparison.Ordinal);
+        Assert.Contains("Never overwrite the route record or write `PASS` by hand.", repair, StringComparison.Ordinal);
+        var postmortem = BundleConformanceTests.StageText("speckit.engloop.21-postmortem");
+        Assert.Contains("Never overwrite an existing PM.", postmortem, StringComparison.Ordinal);
     }
 
     [Fact]
     public void NorthStar_authoringSurface_usesTimelessDirectionAndStagePrerequisites()
     {
-        var command = File.ReadAllText(Path.Combine(CommandsDir, "speckit.engloop.01-northstar.md"));
+        var command = BundleConformanceTests.StageText("speckit.engloop.01-northstar");
         var template = File.ReadAllText(Path.Combine(Root, "extensions", "engloopkit", "templates", "NORTHSTAR-template.md"));
-        var prompt = File.ReadAllText(Path.Combine(Root, ".github", "prompts", "speckit.engloop.01-northstar.prompt.md"));
+        var agent = File.ReadAllText(Path.Combine(Root, ".github", "agents", "speckit.engloop.01-northstar.agent.md"));
 
         Assert.Contains("timeless", command, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("## Staged capability", command, StringComparison.Ordinal);
@@ -162,7 +160,7 @@ public sealed class CommandSurfaceTests
         Assert.Contains("Do not use `Phase`", template, StringComparison.Ordinal);
         Assert.Contains("schedules, tasks, milestones", template, StringComparison.OrdinalIgnoreCase);
 
-        Assert.Contains("timeless North Star", prompt, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("Stage N", prompt, StringComparison.Ordinal);
+        Assert.Contains("timeless", agent, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("references/01.md", agent, StringComparison.Ordinal);
     }
 }

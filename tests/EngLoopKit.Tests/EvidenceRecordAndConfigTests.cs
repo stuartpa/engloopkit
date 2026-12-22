@@ -20,7 +20,7 @@ public sealed class EvidenceRecordAndConfigTests
         Assert.True(populated.HasTimeline);
         Assert.True(populated.HasMitigations);
 
-        var repair = new RepairLifecycle("RPI001", true, true, true, true, true);
+        var repair = new RepairLifecycle("RPI001", true, true);
         Assert.True(repair.IsClosed);
         Assert.Equal("closed", Evidence.ClassifyRepairLifecycle(repair));
     }
@@ -76,7 +76,7 @@ public sealed class EvidenceRecordAndConfigTests
             TestRunway = new TestRunwayConfiguration("unknown", null, null, null, null, null, null),
         };
         Assert.Contains("invalid-runway-status", Evidence.ValidateConfigurationSafety(invalidStatus));
-        Assert.Equal("missing-current-readiness", Evidence.ClassifyRepairLifecycle(new RepairLifecycle("RPI002", true, true, true, true, false)));
+        Assert.Equal("missing-complaint-retest", Evidence.ClassifyRepairLifecycle(new RepairLifecycle("RPI002", true, false)));
     }
 
     [Fact]

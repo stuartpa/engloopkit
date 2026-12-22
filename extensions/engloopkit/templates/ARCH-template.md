@@ -3,7 +3,7 @@
 - **Created:** <date>
 - **Status:** ACCEPTED
 - **Governs:** <components / boundaries>
-- **Constitution ref:** <architecture-guard constitution location>
+- **Constitution ref:** <agreed project principles or Spec Kit constitution>
 
 ## Decision
 
@@ -19,7 +19,7 @@
 
 ## Enforcement
 
-<How architecture-guard enforces this (which constitution article / review check).
+<Which executable check or review establishes this boundary and what it observes.
 Non-blocking violations become refactor tasks.>
 
 ## Consequences

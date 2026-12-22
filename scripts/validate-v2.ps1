@@ -10,6 +10,15 @@ $ErrorActionPreference = 'Stop'
 $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Set-Location $repositoryRoot
 
+if ((& specify --version | Out-String).Trim() -ne 'specify 1.5.1') {
+    throw 'Builds require specify-cli==1.5.1.'
+}
+if (!(Test-Path .specify/integration.json)) {
+    throw 'Initialize the development host with specify init --here --force --integration copilot --integration-options="--commands --events false" first.'
+}
+& "$repositoryRoot\scripts\ensure-sek-v0.1.4.ps1" -Root $repositoryRoot -InstallExtension
+if ($LASTEXITCODE) { throw 'Pinned SEK setup failed.' }
+
 function Invoke-Step {
     param(
         [string]$Name,
@@ -25,9 +34,11 @@ Invoke-Step -Name 'dotnet build (.slnx graph)' -Action {
     if ($LASTEXITCODE -ne 0) { throw 'EngLoopKit.slnx build failed.' }
 }
 
-Invoke-Step -Name 'dotnet test (.slnx graph)' -Action {
-    dotnet test 'EngLoopKit.slnx' -c Debug --no-build --no-restore
-    if ($LASTEXITCODE -ne 0) { throw 'EngLoopKit.slnx test failed.' }
+if (!$Release) {
+    Invoke-Step -Name 'dotnet test (.slnx graph)' -Action {
+        dotnet test 'EngLoopKit.slnx' -c Debug --no-build --no-restore
+        if ($LASTEXITCODE -ne 0) { throw 'EngLoopKit.slnx test failed.' }
+    }
 }
 
 Invoke-Step -Name 'tool validate root/config/commands/agent-surfaces' -Action {
@@ -46,19 +57,24 @@ Invoke-Step -Name 'tool validate root/config/commands/agent-surfaces' -Action {
 
 if (-not $SkipCanary) {
     Invoke-Step -Name 'Spec Kit preservation canary' -Action {
-        & "$repositoryRoot\scripts\test-spec-kit-agent-preservation.ps1" -SpecKitVersion '0.12.4' -VsCodeVersion '1.129.0-insider' -VsCodeCommit '29d19ddd1af725baf537b6b328843bcdc2d29ba1'
+        & "$repositoryRoot\scripts\test-spec-kit-agent-preservation.ps1" -SpecKitVersion '1.5.1'
         if ($LASTEXITCODE -ne 0) { throw 'Spec Kit preservation canary failed.' }
     }
 }
 
 if ($Release) {
+    # Readiness runs the generated suite and both halves of the direct suite under coverage.
+    Invoke-Step -Name 'generate from the current binding' -Action {
+        & "$repositoryRoot\scripts\generate-loop-tests.ps1"
+        if ($LASTEXITCODE) { throw 'Generation failed.' }
+    }
     Invoke-Step -Name 'whole-product readiness' -Action {
         & "$repositoryRoot\scripts\validate-readiness.ps1"
         if ($LASTEXITCODE -ne 0) { throw 'Readiness gate failed.' }
     }
 
     Invoke-Step -Name 'immutable release packaging' -Action {
-        & "$repositoryRoot\scripts\validate-package.ps1" -Version '1.20.0'
+        & "$repositoryRoot\scripts\validate-package.ps1" -Version '1.21.0'
         if ($LASTEXITCODE -ne 0) { throw 'Package gate failed.' }
     }
 }

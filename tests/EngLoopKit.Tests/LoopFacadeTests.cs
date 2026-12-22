@@ -29,8 +29,10 @@ public sealed class LoopFacadeTests
         sut.ConsultLearnings();
         sut.Incident(true);
         Assert.Equal(Stage.Incident, sut.State.LastAcceptedStage);
-        Assert.True(sut.State.IncidentStabilized);
+        Assert.False(sut.State.IncidentStabilized);
         sut.Incident(true);
+        sut.Mitigate();
+        Assert.True(sut.State.IncidentMitigated);
         sut.ValidatePostmortemLearning();
         sut.Postmortem(true);
         sut.ValidateRepairLearning();
@@ -69,6 +71,7 @@ public sealed class LoopFacadeTests
         sut.ConsultDirection();
         sut.ConsultLearnings();
         sut.Incident(true);
+        sut.Mitigate();
         sut.ValidatePostmortemLearning();
         sut.Postmortem(true);
         sut.LearningsPyramid(true);
@@ -116,6 +119,8 @@ public sealed class LoopFacadeTests
         Assert.Throws<InvalidOperationException>(() => sut.ValidateRepairLearning());
 
         sut.Incident(true);
+        Assert.Throws<InvalidOperationException>(() => sut.ValidatePostmortemLearning());
+        sut.Mitigate();
         sut.ValidatePostmortemLearning();
         Assert.Throws<InvalidOperationException>(() => sut.ValidatePostmortemLearning());
         sut.Postmortem(true);
@@ -165,7 +170,8 @@ public sealed class LoopFacadeTests
         sut.ConsultLearnings();
         sut.Incident(true);
 
-        Assert.True(sut.State.IncidentStabilized);
+        sut.Mitigate();
+        Assert.True(sut.State.IncidentMitigated);
         sut.ValidatePostmortemLearning();
     }
 

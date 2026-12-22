@@ -1,6 +1,6 @@
 <Project>
   <!--
-    EngLoopKit and its external SEK v0.1.3 dependency run natively on .NET 10.
+    EngLoopKit and its external SEK v0.1.4 dependency run natively on .NET 10.
     Kept intentionally light so the SEK model project (Nullable/ImplicitUsings disabled)
     and the auto-generated xUnit project can set their own conventions without conflict.
   -->
@@ -11,4 +11,15 @@
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'ModelProgramTests'">
     <PackageReference Include="coverlet.collector" Version="6.0.2" PrivateAssets="all" />
   </ItemGroup>
+  <!-- Offline mirrors may lag NuGet. Only accept the exact 18.1.2 assembly shipped in ELK 1.20.0. -->
+  <ItemGroup Condition="'$(ELKOfflineYaml)' != '' and ('$(MSBuildProjectName)' == 'EngLoopKit.Components.DocumentValidation' or '$(MSBuildProjectName)' == 'EngLoopKit.Tool')">
+    <Reference Include="YamlDotNet" HintPath="$(ELKOfflineYaml)" Private="true" />
+  </ItemGroup>
+  <Target Name="VerifyOfflineYaml" BeforeTargets="ResolveAssemblyReferences" Condition="'$(ELKOfflineYaml)' != ''">
+    <GetFileHash Files="$(ELKOfflineYaml)" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="ELKOfflineYamlHash" />
+    </GetFileHash>
+    <Error Condition="'$(ELKOfflineYamlHash)' != 'E8540564580CF8CF319DCFE6273A871E27A1A829067180A2495B9688D5863C18'"
+           Text="Expected the YamlDotNet 18.1.2 assembly from the published ELK 1.20.0 tool." />
+  </Target>
 </Project>

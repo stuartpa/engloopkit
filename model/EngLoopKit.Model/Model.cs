@@ -29,10 +29,10 @@ public sealed class LoopModel : ModelProgram
     }
 
     public Cursor Current { get; set; } = Cursor.Initial;
-    public bool IncidentActive { get; set; }
-    public bool IncidentStabilized { get; set; }
+    // An incident may interrupt setup without consuming its next delivery step.
+    public Cursor Setup { get; set; } = Cursor.Initial;
+    public bool IncidentMitigated { get; set; }
     public bool LearningPending { get; set; }
-    public bool RepairPending { get; set; }
     public bool DirectionChangePending { get; set; }
     public bool DirectionRefactorRequired { get; set; }
     public bool ArchitectureImpactPending { get; set; }
@@ -44,9 +44,13 @@ public sealed class LoopModel : ModelProgram
     [Rule("Loop.Northstar")]
     public void Northstar()
     {
-        Require(Current == Cursor.Initial || (DirectionChangePending && Current == Cursor.ScanPending), "Northstar starts a repository or follows a direction-changing scan");
+        Require(Setup == Cursor.Initial || DirectionChangePending, "Northstar starts a repository or follows a direction-changing scan");
         var directionBranch = DirectionChangePending;
         Current = Cursor.Northstar;
+        Setup = Cursor.Northstar;
+        IncidentMitigated = false;
+        PostmortemLearningValidated = false;
+        RepairLearningValidated = false;
         DirectionChangePending = false;
         DirectionRefactorRequired = directionBranch;
     }
@@ -54,8 +58,12 @@ public sealed class LoopModel : ModelProgram
     [Rule("Loop.Scaffold")]
     public void Scaffold()
     {
-        Require(Current == Cursor.Northstar, "Scaffold follows Northstar for a new product");
+        Require(Setup == Cursor.Northstar, "Scaffold follows Northstar for a new product");
         Current = Cursor.Scaffold;
+        Setup = Cursor.Scaffold;
+        IncidentMitigated = false;
+        PostmortemLearningValidated = false;
+        RepairLearningValidated = false;
     }
 
     [Rule("Loop.Architect")]
@@ -63,6 +71,7 @@ public sealed class LoopModel : ModelProgram
     {
         Require(Current == Cursor.Scaffold || (ArchitectureImpactPending && (Current == Cursor.Northstar || (Current == Cursor.ScanPending && !DirectionChangePending))), "Architect follows scaffold or an architecture-impacting branch");
         Current = Cursor.Architecture;
+        Setup = Cursor.Scaffold;
     }
 
     [Rule("Loop.Refactor")]
@@ -70,6 +79,8 @@ public sealed class LoopModel : ModelProgram
     {
         Require(Current == Cursor.Architecture || Current == Cursor.Repair || (Current == Cursor.Northstar && (ArchitectureImpactPending || DirectionRefactorRequired)), "Refactor follows a governed delivery or repair branch");
         Current = Cursor.Refactor;
+        Setup = Cursor.Scaffold;
+        DirectionChangePending = false;
         ArchitectureImpactPending = false;
         DirectionRefactorRequired = false;
     }
@@ -126,7 +137,7 @@ public sealed class LoopModel : ModelProgram
     [Rule("Loop.ValidatePostmortemLearning")]
     public void ValidatePostmortemLearning()
     {
-        Require(Current == Cursor.Incident && IncidentStabilized, "Postmortem learning validation requires a stabilized Incident");
+        Require(Current == Cursor.Incident && IncidentMitigated, "Postmortem learning validation requires mitigation");
         Require(!PostmortemLearningValidated, "Postmortem learning validation is recorded once");
         PostmortemLearningValidated = true;
     }
@@ -142,35 +153,46 @@ public sealed class LoopModel : ModelProgram
     [Rule("Loop.Incident")]
     public void Incident(bool actualDemand)
     {
-        Require(Current == Cursor.Ready || Current == Cursor.Incident, "Incident follows readiness or another Incident");
-        Require(actualDemand, "Incident requires an actual operating disruption");
-        Require(DirectionConsulted, "Incident requires current North Star consultation");
-        Require(LearningsConsulted, "Incident requires relevant learning consultation or explicit deferral");
+        Require(actualDemand, "Incident requires user demand", "incident-missing-demand");
+        // A new report has no previous PM or routing authority.
         Current = Cursor.Incident;
-        IncidentActive = true;
-        IncidentStabilized = true;
+        DirectionRefactorRequired = false;
+        if (!DirectionChangePending) ArchitectureImpactPending = false;
+        IncidentMitigated = false;
+        PostmortemLearningValidated = false;
+        RepairLearningValidated = false;
+    }
+
+    [Rule("Loop.Mitigate")]
+    public void Mitigate()
+    {
+        Require(Current == Cursor.Incident && !IncidentMitigated, "Mitigation requires an open incident");
+        IncidentMitigated = true;
     }
 
     [Rule("Loop.Postmortem")]
     public void Postmortem(bool selectedStabilizedSet)
     {
-        Require(Current == Cursor.Incident && IncidentActive && IncidentStabilized, "Postmortem follows one or more stabilized Incidents");
-        Require(selectedStabilizedSet, "Postmortem requires a selected stabilized incident set");
+        Require(Current == Cursor.Incident && IncidentMitigated, "Postmortem completion requires mitigation");
+        Require(selectedStabilizedSet, "Postmortem requires a selected incident set");
         Require(DirectionConsulted, "Postmortem requires current North Star consultation");
         Require(LearningsConsulted, "Postmortem requires Learnings Pyramid consultation");
         Require(PostmortemLearningValidated, "Postmortem requires validated pyramid disposition and provenance");
         Current = Cursor.Postmortem;
         LearningPending = true;
-        RepairPending = true;
+        IncidentMitigated = false;
+        PostmortemLearningValidated = false;
     }
 
     [Rule("Loop.Repair")]
     public void Repair(bool repairItemDemand)
     {
-        Require(Current == Cursor.Postmortem && RepairPending, "Repair follows Postmortem with a repair item");
+        Require(Current == Cursor.Postmortem, "Repair follows Postmortem with a repair item");
         Require(repairItemDemand, "Repair requires a concrete repair item");
         Require(RepairLearningValidated, "Repair requires current Rule IDs and executable-gate acceptance");
         Current = Cursor.Repair;
+        Setup = Cursor.Scaffold;
+        RepairLearningValidated = false;
     }
 
     [Rule("Loop.RefactorScan")]

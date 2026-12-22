@@ -7,12 +7,15 @@
 
 # SEK exploration output (regenerate with `sek explore`)
 .specexplorerkit/out/
+/tests/EngLoopKit.Loop.Generated/BindingAssets/*.pdb
 
 # EngLoop transient evidence, generated artifacts, disposable install fixtures, and release staging
 /.engloop/out/
 
 # Local Spec Kit feature selection and fetched catalog cache; not release source.
 /.specify/
+/.github/agents/speckit.sek.*.agent.md
+/.github/prompts/speckit.sek.*.prompt.md
 
 # OS / editor cruft
 .DS_Store

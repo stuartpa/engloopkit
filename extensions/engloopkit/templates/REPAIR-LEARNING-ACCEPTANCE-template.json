@@ -13,7 +13,7 @@
   "executableGateDigest": "<sha256>",
   "gateProves": "<observable rule outcome>",
   "sekApplicability": "<RELEVANT | NOT-RELEVANT>",
-  "sekVersion": "<0.1.3 | NOT-REQUIRED>",
+  "sekVersion": "<0.1.4 | NOT-REQUIRED>",
   "sekEscapeClass": "<escape class | NOT-RELEVANT>",
   "sekScenarioId": "<SEK-SCENARIO:id | NOT-REQUIRED>",
   "sekModelPaths": ["<model path>"],

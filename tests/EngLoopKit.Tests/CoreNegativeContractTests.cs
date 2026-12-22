@@ -98,18 +98,13 @@ public sealed class CoreNegativeContractTests : IDisposable
     }
 
     [Fact]
-    public void RepairObligation_requiresEveryClosureFactAndCurrentReadiness()
+    public void RepairObligation_requiresItsOwnGateAndOriginalSymptomRetest()
     {
-        var notReady = EngineeringLoopState.Initial;
-        var complete = new RepairObligation("r", true, true, true, false, true);
-        Assert.False(complete.CanClose(notReady));
-
-        var ready = notReady with { ProductRevision = "4", Readiness = new ReadinessEvidence(true, "4", DateTimeOffset.UtcNow) };
-        Assert.True(complete.CanClose(ready));
-        Assert.False(new RepairObligation("r", false, true, true, false, true).CanClose(ready));
-        Assert.False(new RepairObligation("r", true, false, true, false, true).CanClose(ready));
-        Assert.False(new RepairObligation("r", true, true, false, false, true).CanClose(ready));
-        Assert.False(new RepairObligation("r", true, true, true, false, false).CanClose(ready));
+        var repair = new RepairObligation("r");
+        Assert.True(repair.CanClose(new RepairLifecycle("r", true, true)));
+        Assert.False(repair.CanClose(new RepairLifecycle("other", true, true)));
+        Assert.False(repair.CanClose(new RepairLifecycle("r", false, true)));
+        Assert.False(repair.CanClose(new RepairLifecycle("r", true, false)));
     }
 
     [Fact]

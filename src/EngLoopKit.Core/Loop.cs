@@ -12,8 +12,6 @@ public sealed class Loop
     private bool _learningContextConsidered;
     private bool _postmortemLearningGatePassed;
     private bool _repairLearningContractCurrent;
-    private bool _stabilizedIncidentForPostmortemLearning;
-    private bool _postmortemAcceptedForRepairLearning;
 
     public EngineeringLoopState State => _state;
 
@@ -50,25 +48,33 @@ public sealed class Loop
 
     public void ValidatePostmortemLearning()
     {
-        if (!_stabilizedIncidentForPostmortemLearning)
-            throw new InvalidOperationException("postmortem-learning-validation-requires-stabilized-incident");
+        if (CurrentStage != Stage.Incident || (!_state.IncidentMitigated && !_state.IncidentStabilized))
+            throw new InvalidOperationException("postmortem-learning-validation-requires-mitigation");
         if (_postmortemLearningGatePassed) throw new InvalidOperationException("postmortem-learning-already-validated");
         _postmortemLearningGatePassed = true;
     }
 
     public void ValidateRepairLearning()
     {
-        if (!_postmortemAcceptedForRepairLearning)
+        if (CurrentStage != Stage.Postmortem)
             throw new InvalidOperationException("repair-learning-validation-requires-postmortem");
         if (_repairLearningContractCurrent) throw new InvalidOperationException("repair-learning-already-validated");
         _repairLearningContractCurrent = true;
     }
 
-    public void Incident(bool actualDemand) => Apply(Stage.Incident, new TransitionEvidence(
-        IncidentDemand: actualDemand,
-        IncidentStabilized: actualDemand,
-        DirectionConsulted: _directionConsulted,
-        LearningContextConsidered: _learningContextConsidered));
+    public void Incident(bool actualDemand)
+    {
+        Apply(Stage.Incident, new TransitionEvidence(IncidentDemand: actualDemand));
+        _postmortemLearningGatePassed = false;
+        _repairLearningContractCurrent = false;
+    }
+
+    public void Mitigate()
+    {
+        if (CurrentStage != Stage.Incident || !_state.IncidentDemandActive || _state.IncidentMitigated)
+            throw new InvalidOperationException("mitigation-requires-open-incident");
+        Apply(Stage.Incident, new TransitionEvidence(IncidentDemand: true, IncidentMitigated: true));
+    }
 
     public void Postmortem(bool selectedStabilizedSet) => Apply(Stage.Postmortem, new TransitionEvidence(
         SelectedIncidentSet: selectedStabilizedSet,
@@ -90,6 +96,8 @@ public sealed class Loop
         StewardshipCapacity: capacity,
         LearningRefreshCurrent: capacity));
 
+    private Stage? CurrentStage => _state.LastAcceptedStage == Stage.LearningsPyramid ? _state.ReturnStage : _state.LastAcceptedStage;
+
     private void Apply(Stage stage, TransitionEvidence supplied)
     {
         // State-derived evidence is copied in explicitly. This facade is only the
@@ -103,8 +111,6 @@ public sealed class Loop
             FunctionalPass = supplied.FunctionalPass || string.Equals(_state.ExplorationRevision, _state.ProductRevision, StringComparison.Ordinal),
             ReachabilityDispositionComplete = supplied.ReachabilityDispositionComplete || _state.ReachabilityDispositionComplete,
             DirectEvidenceCurrent = supplied.DirectEvidenceCurrent || _state.ReachabilityDispositionComplete,
-            SelectedIncidentSet = supplied.SelectedIncidentSet || _state.SelectedIncidentSet,
-            RepairItemDemand = supplied.RepairItemDemand || _state.RepairItemDemand,
             LearningRefreshCurrent = supplied.LearningRefreshCurrent || _state.LearningRefreshPending,
         };
 
@@ -115,18 +121,17 @@ public sealed class Loop
         }
 
         _state = result.State;
-        if (stage == Stage.Incident && _state.IncidentStabilized)
-            _stabilizedIncidentForPostmortemLearning = true;
-        if (stage == Stage.Postmortem)
-            _postmortemAcceptedForRepairLearning = true;
+        if (stage is Stage.Northstar or Stage.Scaffold)
+        {
+            _postmortemLearningGatePassed = false;
+            _repairLearningContractCurrent = false;
+        }
         if (stage == Stage.UnitTest && _state.DeliveryCursor == DeliveryCursor.Ready)
         {
             _directionConsulted = false;
             _learningContextConsidered = false;
             _postmortemLearningGatePassed = false;
             _repairLearningContractCurrent = false;
-            _stabilizedIncidentForPostmortemLearning = false;
-            _postmortemAcceptedForRepairLearning = false;
         }
     }
 }

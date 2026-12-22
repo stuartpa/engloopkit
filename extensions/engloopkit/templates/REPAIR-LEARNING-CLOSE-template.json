@@ -11,7 +11,7 @@
   "pyramidDigest": "<sha256>",
   "gateProves": "<observable rule outcome>",
   "sekApplicability": "<RELEVANT | NOT-RELEVANT>",
-  "sekVersion": "<0.1.3 | NOT-REQUIRED>",
+  "sekVersion": "<0.1.4 | NOT-REQUIRED>",
   "sekEscapeClass": "<escape class | NOT-RELEVANT>",
   "sekScenarioId": "<SEK-SCENARIO:id | NOT-REQUIRED>",
   "sekModelPaths": ["<model path>"],
@@ -22,5 +22,10 @@
   "routeSha256": "<sha256>",
   "gateReceiptPath": ".engloop/out/repair-gates/PM<NNN>-RPI001.receipt.json",
   "gateReceiptSha256": "<sha256>",
+  "complaintRetest": {
+    "incidentId": "IN<NNN>",
+    "verdict": "<verified | partial | failed | skipped>",
+    "observation": "<original reproduction, observed outcome and evidence reference>"
+  },
   "status": "CLOSED"
 }

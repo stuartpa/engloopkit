@@ -2,6 +2,11 @@
 param(
     [string]$Root = '.',
     [switch]$CheckOnly,
+    [switch]$InstallOverlay,
+    [ValidateSet('clean','coexist')][string]$HostMode = 'clean',
+    [switch]$WithProcesses,
+    [string]$ReleaseDirectory,
+    [string]$SekAssets,
     [string]$ReleaseApiRoot = 'https://api.github.com/repos/stuartpa/engloopkit/releases'
 )
 
@@ -20,6 +25,13 @@ function Get-ExactGitRoot([string]$Candidate) {
 }
 
 function Get-Release([string]$Uri) {
+    if ($ReleaseDirectory) {
+        $files = @(Get-ChildItem -LiteralPath $ReleaseDirectory -File)
+        $manifests = @($files | Where-Object Name -match '^engloopkit-release-manifest-\d+\.\d+\.\d+\.json$')
+        if ($manifests.Count -ne 1) { throw 'ELK_UPGRADE_LOCAL_MANIFEST_REQUIRED' }
+        $version = $manifests[0].BaseName.Substring('engloopkit-release-manifest-'.Length)
+        return @{ tag_name = "v$version"; assets = $files }
+    }
     $release = Invoke-RestMethod -Uri $Uri -Headers $Headers -TimeoutSec 60
     if ($release.draft -or $release.prerelease) { throw 'ELK_UPGRADE_RELEASE_NOT_STABLE' }
     if ([string]::IsNullOrWhiteSpace([string]$release.tag_name) -or $release.tag_name -notmatch '^v\d+\.\d+\.\d+$') { throw 'ELK_UPGRADE_RELEASE_TAG_INVALID' }
@@ -33,6 +45,10 @@ function Get-Asset($Release, [string]$Name) {
 }
 
 function Save-Asset($Asset, [string]$Path) {
+    if ($ReleaseDirectory) {
+        Copy-Item -LiteralPath $Asset.FullName -Destination $Path
+        return
+    }
     Invoke-WebRequest -Uri $Asset.browser_download_url -Headers $Headers -OutFile $Path -UseBasicParsing -TimeoutSec 300
 }
 
@@ -80,8 +96,9 @@ function Read-ReleaseManifest($Release, [string]$Version, [string]$Directory) {
         throw 'ELK_UPGRADE_RELEASE_MANIFEST_COMMANDS_INVALID'
     }
     $ids = @($manifest.commands.ids)
-    if ($ids.Count -lt 1 -or $ids.Count -ne [int]$manifest.commands.count -or
+    if ($ids.Count -ne 29 -or $ids.Count -ne [int]$manifest.commands.count -or
         @($ids | Sort-Object -Unique).Count -ne $ids.Count -or
+        ($ids -join ',') -cne (($ids | Sort-Object) -join ',') -or
         @($ids | Where-Object { [string]$_ -notmatch '^speckit\.engloop\.\d{2}-[a-z0-9-]+$' }).Count -ne 0) {
         throw 'ELK_UPGRADE_RELEASE_MANIFEST_COMMANDS_INVALID'
     }
@@ -91,15 +108,21 @@ function Read-ReleaseManifest($Release, [string]$Version, [string]$Directory) {
             [string]$manifest.artifacts[$key].sha256 -notmatch '^[a-f0-9]{64}$') {
             throw "ELK_UPGRADE_RELEASE_MANIFEST_ARTIFACT_INVALID key=$key"
         }
+        if ($manifest.artifacts.tool.name -ne "engloopkit.$Version.nupkg" -or
+            $manifest.artifacts.extension.name -ne "engloopkit-extension-$Version.zip" -or
+            $manifest.artifacts.bundle.name -ne "engloopkit-$Version.zip") {
+            throw 'ELK_UPGRADE_RELEASE_MANIFEST_ARTIFACT_IDENTITY'
+        }
     }
     if (-not $manifest.dependencies.ContainsKey('sek') -or
-        [string]$manifest.dependencies.sek.version -ne '0.1.3') {
+        [string]$manifest.dependencies.sek.version -ne '0.1.4') {
         throw 'ELK_UPGRADE_RELEASE_MANIFEST_SEK_INVALID'
     }
     foreach ($key in @('tool','modeling','extension')) {
         $entry = $manifest.dependencies.sek.artifacts[$key]
         if ($null -eq $entry -or [string]::IsNullOrWhiteSpace([string]$entry.name) -or
-            [string]::IsNullOrWhiteSpace([string]$entry.url) -or
+            [string]$entry.name -notmatch '^[\w.-]+\.(nupkg|zip)$' -or
+            [string]$entry.url -ne "https://github.com/stuartpa/sek/releases/download/v$($manifest.dependencies.sek.version)/$($entry.name)" -or
             [string]$entry.sha256 -notmatch '^[a-f0-9]{64}$') {
             throw "ELK_UPGRADE_RELEASE_MANIFEST_SEK_ARTIFACT_INVALID key=$key"
         }
@@ -134,12 +157,13 @@ function Save-VerifiedElkArtifacts($Release, $Manifest, [string]$Directory) {
 
 function Save-VerifiedSekArtifacts($Manifest, [string]$Directory) {
     $sek = $Manifest.dependencies.sek
-    if ($sek.version -ne '0.1.3') { throw "ELK_UPGRADE_SEK_VERSION_UNSUPPORTED version=$($sek.version)" }
+    if ($sek.version -ne '0.1.4') { throw "ELK_UPGRADE_SEK_VERSION_UNSUPPORTED version=$($sek.version)" }
     $result = @{}
     foreach ($key in @('tool','modeling','extension')) {
         $entry = $sek.artifacts[$key]
         $path = Join-Path $Directory ([string]$entry.name)
-        Invoke-WebRequest -Uri ([string]$entry.url) -OutFile $path -UseBasicParsing -TimeoutSec 300
+        if ($SekAssets) { Copy-Item -LiteralPath (Join-Path $SekAssets $entry.name) -Destination $path }
+        else { Invoke-WebRequest -Uri ([string]$entry.url) -OutFile $path -UseBasicParsing -TimeoutSec 300 }
         Assert-Hash $path ([string]$entry.sha256) "sek-$key"
         $result[$key] = $path
     }
@@ -243,13 +267,70 @@ function Assert-InstalledSurface([string]$RepoRoot, $Manifest) {
 }
 
 $repoRoot = Get-ExactGitRoot $Root
+if ((& specify --version | Out-String).Trim() -ne 'specify 1.5.1') { throw 'ELK_UPGRADE_REQUIRES_SPEC_KIT_1_5_1' }
+if ($ReleaseDirectory) { $ReleaseDirectory = (Resolve-Path -LiteralPath $ReleaseDirectory).Path }
+if ($SekAssets) { $SekAssets = (Resolve-Path -LiteralPath $SekAssets).Path }
+if ($InstallOverlay -and $CheckOnly) { throw 'ELK_INSTALL_AND_CHECK_ARE_EXCLUSIVE' }
+$latestRelease = Get-Release "$ApiRoot/latest"
+$latestVersion = ([string]$latestRelease.tag_name).TrimStart('v')
+if ($InstallOverlay -or (Test-Path -LiteralPath (Join-Path $repoRoot '.engloop-overlay/manifest.json'))) {
+    # Run from outside the checkout. The old tool may not know the upgrade command.
+    $stage = Join-Path ([IO.Path]::GetTempPath()) ('elk-bootstrap-' + [Guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $stage | Out-Null
+    Push-Location $stage
+    try {
+        $manifest = Read-ReleaseManifest $latestRelease $latestVersion $stage
+        Assert-DotNetPlatform $manifest
+        $operation = 'install'
+        if (!$InstallOverlay) {
+            $operation = 'upgrade'
+            $state = Get-VersionState $repoRoot
+            if ($state.tool -ne $state.extension -or [version]$state.tool -gt [version]$latestVersion) {
+                throw 'ELK_UPGRADE_CURRENT_VERSION_INVALID'
+            }
+            if ($state.tool -eq $latestVersion) {
+                Assert-InstalledSurface $repoRoot $manifest
+                Write-Output "ELK_UPGRADE_CURRENT version=$latestVersion"
+                return
+            }
+            if ($CheckOnly) {
+                Write-Output "ELK_UPGRADE_AVAILABLE current=$($state.tool) latest=$latestVersion"
+                return
+            }
+        }
+        $elk = Save-VerifiedElkArtifacts $latestRelease $manifest $stage
+        $null = Save-VerifiedSekArtifacts $manifest $stage
+        $driver = Join-Path $stage 'driver'
+        dotnet tool install engloopkit --version $latestVersion --source $stage --tool-path $driver --no-cache
+        if ($LASTEXITCODE) { throw 'ELK_BOOTSTRAP_TOOL_INSTALL_FAILED' }
+        $driverPackage = @(Get-ChildItem -LiteralPath $driver -Recurse -Force -Filter "engloopkit.$latestVersion.nupkg")
+        if ($driverPackage.Count -ne 1) { throw 'ELK_BOOTSTRAP_PACKAGE_NOT_FOUND' }
+        Assert-Hash $driverPackage[0].FullName $manifest.artifacts.tool.sha256 'bootstrap-tool'
+        $exe = Join-Path $driver $(if ($IsWindows) { 'engloopkit.exe' } else { 'engloopkit' })
+        $options = @('overlay', $operation, '--mode', 'overlay', '--root', $repoRoot, '--host-mode', $HostMode,
+            '--tool-version', $latestVersion, '--tool-nupkg', $elk.tool, '--extension-archive', $elk.extension,
+            '--sek-assets', $stage)
+        if ($WithProcesses) { $options += '--with-processes' }
+        & $exe @options
+        if ($LASTEXITCODE) { throw "ELK_OVERLAY_$($operation.ToUpperInvariant())_FAILED" }
+        Assert-InstalledSurface $repoRoot $manifest
+        & $exe overlay verify --root $repoRoot --mode all
+        if ($LASTEXITCODE) { throw 'ELK_OVERLAY_VERIFICATION_FAILED' }
+        if (!$InstallOverlay) { Write-Output "ELK_UPGRADE_PASS previous=$($state.tool) version=$latestVersion" }
+    }
+    finally {
+        Pop-Location
+        Remove-Item -LiteralPath $stage -Recurse -Force
+    }
+    return
+}
+
+Set-Location $repoRoot
 $outRoot = Join-Path $repoRoot '.engloop/out/upgrade-elk'
 New-Item -ItemType Directory -Path $outRoot -Force | Out-Null
 & git -C $repoRoot check-ignore -q --no-index -- '.engloop/out/upgrade-elk/.probe'
 if ($LASTEXITCODE -ne 0) { throw 'ELK_UPGRADE_OUTPUT_ROOT_NOT_IGNORED' }
 
-$latestRelease = Get-Release "$ApiRoot/latest"
-$latestVersion = ([string]$latestRelease.tag_name).TrimStart('v')
 $current = Get-VersionState $repoRoot
 if ($current.tool -ne $current.extension) { throw "ELK_UPGRADE_CURRENT_ELK_VERSION_DIVERGENCE tool=$($current.tool) extension=$($current.extension)" }
 if ([version]$current.tool -gt [version]$latestVersion) { throw "ELK_UPGRADE_LOCAL_VERSION_AHEAD current=$($current.tool) latest=$latestVersion" }
@@ -284,9 +365,9 @@ $snapshot = Join-Path $outRoot ("snapshot-" + [Guid]::NewGuid().ToString('N'))
 Copy-ManagedSnapshot $repoRoot $snapshot
 
 try {
-    dotnet tool update engloopkit --version $latestVersion --tool-manifest (Join-Path $repoRoot '.config/dotnet-tools.json') --add-source $latestWork --no-cache
+    dotnet tool update engloopkit --version $latestVersion --tool-manifest (Join-Path $repoRoot '.config/dotnet-tools.json') --source $latestWork --no-cache
     if ($LASTEXITCODE -ne 0) { throw 'ELK_UPGRADE_TOOL_INSTALL_FAILED' }
-    dotnet tool update SpecExplorerKit.Tool --version $latestManifest.dependencies.sek.version --tool-manifest (Join-Path $repoRoot '.config/dotnet-tools.json') --add-source $latestWork --no-cache
+    dotnet tool update SpecExplorerKit.Tool --version $latestManifest.dependencies.sek.version --tool-manifest (Join-Path $repoRoot '.config/dotnet-tools.json') --source $latestWork --no-cache
     if ($LASTEXITCODE -ne 0) { throw 'ELK_UPGRADE_SEK_TOOL_INSTALL_FAILED' }
     $sekAssetRoot = Join-Path $repoRoot ".engloop/out/sek-v$($latestManifest.dependencies.sek.version)-assets"
     New-Item -ItemType Directory -Path $sekAssetRoot -Force | Out-Null

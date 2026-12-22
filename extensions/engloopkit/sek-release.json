@@ -1,0 +1,21 @@
+{
+  "version": "0.1.4",
+  "tag": "v0.1.4",
+  "artifacts": {
+    "tool": {
+      "name": "SpecExplorerKit.Tool.0.1.4.nupkg",
+      "url": "https://github.com/stuartpa/sek/releases/download/v0.1.4/SpecExplorerKit.Tool.0.1.4.nupkg",
+      "sha256": "824049e99fb1e2c2163301ba8fadbedbf199adb985b0aeca4ea4d6e809c938f7"
+    },
+    "modeling": {
+      "name": "SpecExplorerKit.Modeling.0.1.4.nupkg",
+      "url": "https://github.com/stuartpa/sek/releases/download/v0.1.4/SpecExplorerKit.Modeling.0.1.4.nupkg",
+      "sha256": "2996252dbc61e0f304db3d75772f706676311769468d6012f12a4bdb7a8609b0"
+    },
+    "extension": {
+      "name": "spec-kit-sek.zip",
+      "url": "https://github.com/stuartpa/sek/releases/download/v0.1.4/spec-kit-sek.zip",
+      "sha256": "ccae74fac7de2f25337dc7ed581f214bb9080214ca347294c6fb36b5060db967"
+    }
+  }
+}

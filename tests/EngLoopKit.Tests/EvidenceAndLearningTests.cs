@@ -41,12 +41,9 @@ public sealed class EvidenceAndLearningTests : IDisposable
     [Fact]
     public void RepairLifecycle_classifiesEveryOpenGateAndClosure()
     {
-        Assert.Equal("missing-source", Evidence.ClassifyRepairLifecycle(new RepairLifecycle("r", false, false, false, false, false)));
-        Assert.Equal("missing-release-artifact", Evidence.ClassifyRepairLifecycle(new RepairLifecycle("r", true, false, false, false, false)));
-        Assert.Equal("missing-target-apply", Evidence.ClassifyRepairLifecycle(new RepairLifecycle("r", true, true, false, false, false)));
-        Assert.Equal("missing-target-verification", Evidence.ClassifyRepairLifecycle(new RepairLifecycle("r", true, true, true, false, false)));
-        Assert.Equal("missing-current-readiness", Evidence.ClassifyRepairLifecycle(new RepairLifecycle("r", true, true, true, true, false)));
-        Assert.Equal("closed", Evidence.ClassifyRepairLifecycle(new RepairLifecycle("r", true, true, true, true, true)));
+        Assert.Equal("missing-repair-gate", Evidence.ClassifyRepairLifecycle(new RepairLifecycle("r", false, true)));
+        Assert.Equal("missing-complaint-retest", Evidence.ClassifyRepairLifecycle(new RepairLifecycle("r", true, false)));
+        Assert.Equal("closed", Evidence.ClassifyRepairLifecycle(new RepairLifecycle("r", true, true)));
     }
 
     [Fact]

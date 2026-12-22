@@ -18,14 +18,8 @@ before joins, checks current customizations and declared/local toolchains, and r
 stable repair IDs. It never implements, installs, polls, commits, pushes, or claims
 closure.
 
-Agent 30 requires VS Code agent-scoped hooks (`chat.useCustomAgentHooks`). Every submitted
-prompt runs a root-local JSON entry hook followed by an idempotent prompt activator and
-must receive `AGENT_ENTRY_OK` plus `TOKEN_EFFICIENCY_ANALYSIS_GUARD_ACTIVE`. This works
-when Agent 30 is selected in an existing chat; `SessionStart` alone is not activation
-evidence. Its `PreToolUse` guard permits read/search/session-store work, bounded read-only
-probes, and exactly one create-new schema-valid analysis JSON; every other write or command
-is denied. Prompt reactivation preserves the accepted artifact path and fails closed on
-corrupt state. Local Chronicle analysis requires `github.copilot.chat.localIndex.enabled`;
+Agent 30 has no hooks and never blocks navigation; its read-only boundary is part of its
+contract. Local Chronicle analysis requires github.copilot.chat.localIndex.enabled;
 without the index/tool, Agent 30 records visible-only limitations rather than inventing
 session data.
 
@@ -37,14 +31,9 @@ command, validates the touched slice first, stores full logs under ignored
 `.engloop/out/token-efficiency/`, and writes one compact implementation JSON. It does not
 bypass Stages 04–08 or mutate deployments/global/user state.
 
-Agent 31 also requires agent-scoped hooks. Its ordered `UserPromptSubmit` chain first
-short-circuits invalid root/stage entry, then loads the implementation guard, then validates
-the analysis identity/hash, exact HEAD and canonical Git-status digest, explicit unique
-repository repair IDs, resolved prerequisites, allowed/prohibited paths, and argument-array
-validation commands. It emits all three current-prompt markers before work. `PreToolUse`
-then denies paths/commands outside that scope and permanently denies deployment/global
-mutation and commit/push. `Stop` requires a durable evidence artifact finalized as
-`passed`, `blocked`, or `failed`.
+Agent 31 records the analysis hash, HEAD, Git-status digest, approved IDs, allowed paths,
+and validation commands in its implementation JSON before editing, and finalizes it as
+`passed`, `blocked`, or `failed`. A changed HEAD or status sends the user back to Agent 30.
 
 ## Evidence hierarchy
 

@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using EngLoopKit.Core;
 using EngLoopKit.Components.Overlay;
 
 namespace EngLoopKit.Tool;
@@ -55,20 +56,8 @@ public static class OverlayCommands
     private sealed record HookSnapshot(string HookName, byte[]? Content, byte[]? PriorContent);
     private sealed record RemovalItem(string RelativePath, string FullPath, bool IsDirectory);
 
-    private static readonly string[] EngLoopCommandIds =
-    [
-        "speckit.engloop.01-northstar", "speckit.engloop.02-scaffold", "speckit.engloop.03-architect",
-        "speckit.engloop.04-refactor", "speckit.engloop.05-model", "speckit.engloop.06-explore",
-        "speckit.engloop.07-validate", "speckit.engloop.08-unittest", "speckit.engloop.09-debugger-walk-thru",
-        "speckit.engloop.10-codereview-prepare", "speckit.engloop.11-codereview-campaign", "speckit.engloop.12-codereview-address",
-        "speckit.engloop.13-codereview-reply-resolve",
-        "speckit.engloop.20-incident", "speckit.engloop.21-postmortem", "speckit.engloop.22-repair", "speckit.engloop.23-happy-minute",
-        "speckit.engloop.30-token-efficiency-analyze", "speckit.engloop.31-token-efficiency-implement",
-        "speckit.engloop.40-refactor-plan", "speckit.engloop.41-deadcode", "speckit.engloop.42-learnings-pyramid",
-        "speckit.engloop.50-handoff-create", "speckit.engloop.60-overlay-pack", "speckit.engloop.61-overlay-remove",
-        "speckit.engloop.70-six-pager-create", "speckit.engloop.71-powerpnt-create",
-        "speckit.engloop.72-academic-paper-create", "speckit.engloop.80-upgrade-elk",
-    ];
+    private static readonly string[] PrivateCommands =
+        [.. ValidationCommands.ExpectedIds, "speckit.sek.model", "speckit.sek.explore", "speckit.sek.verify"];
 
     private static string NormalizeHostMode(string mode)
     {
@@ -86,8 +75,9 @@ public static class OverlayCommands
         else
         {
             roots.Add(".specify/extensions/engloop");
-            roots.AddRange(EngLoopCommandIds.Select(id => ".github/agents/" + id + ".agent.md"));
-            roots.AddRange(EngLoopCommandIds.Select(id => ".github/prompts/" + id + ".prompt.md"));
+            roots.Add(".specify/extensions/sek");
+            roots.AddRange(PrivateCommands.Select(id => ".github/agents/" + id + ".agent.md"));
+            roots.AddRange(PrivateCommands.Select(id => ".github/prompts/" + id + ".prompt.md"));
         }
         return roots.ToArray();
     }
@@ -103,8 +93,9 @@ public static class OverlayCommands
         {
             patterns.AddRange(SharedHostPaths.Select(path => "/" + path));
             patterns.Add("/.specify/extensions/engloop/");
-            patterns.AddRange(EngLoopCommandIds.Select(id => "/.github/agents/" + id + ".agent.md"));
-            patterns.AddRange(EngLoopCommandIds.Select(id => "/.github/prompts/" + id + ".prompt.md"));
+            patterns.Add("/.specify/extensions/sek/");
+            patterns.AddRange(PrivateCommands.Select(id => "/.github/agents/" + id + ".agent.md"));
+            patterns.AddRange(PrivateCommands.Select(id => "/.github/prompts/" + id + ".prompt.md"));
         }
         return patterns.ToArray();
     }
@@ -114,7 +105,7 @@ public static class OverlayCommands
         LastError = null;
         if (args.Length == 0)
         {
-            LastError = "Usage: engloopkit overlay <install|register|verify|pack|unpack|remove|status> [options]";
+            LastError = "Usage: engloopkit overlay <install|upgrade|register|verify|pack|unpack|remove|status> [options]";
             Console.Error.WriteLine(LastError);
             return 1;
         }
@@ -123,7 +114,8 @@ public static class OverlayCommands
         {
             return args[0] switch
             {
-                "install" => Install(args[1..]),
+                "install" => Install(args[1..], upgrade: false),
+                "upgrade" => Install(args[1..], upgrade: true),
                 "register" => Register(args[1..]),
                 "verify" => Verify(args[1..]),
                 "pack" => Pack(args[1..]),
@@ -170,6 +162,8 @@ public static class OverlayCommands
                 if (!HasTrackedSharedHostMetadata(root))
                 {
                     Run("specify", root, "extension", "remove", "engloop", "--force");
+                    if (manifest.ManagedRoots.Contains(".specify/extensions/sek"))
+                        Run("specify", root, "extension", "remove", "sek", "--force");
                     AssertSharedHostFilesPreserved(root, quarantine, manifest);
                 }
             }
@@ -406,18 +400,25 @@ public static class OverlayCommands
 
     private static void WriteExcludeWithoutManagedBlock(string excludePath, string original)
     {
-        const string begin = "# >>> ELK_OVERLAY_MANAGED >>>";
-        const string end = "# <<< ELK_OVERLAY_MANAGED <<<";
-        var normalized = original.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
-        var beginIndex = normalized.IndexOf(begin, StringComparison.Ordinal);
-        if (beginIndex < 0) throw new InvalidOperationException("overlay-remove-exclude-block-missing");
-        var endIndex = normalized.IndexOf(end, beginIndex, StringComparison.Ordinal);
-        if (endIndex < 0) throw new InvalidOperationException("overlay-exclude-block-malformed");
-        var before = normalized[..beginIndex].Trim();
-        var after = normalized[(endIndex + end.Length)..].Trim();
-        var remaining = string.Join(Environment.NewLine, new[] { before, after }.Where(part => part.Length > 0));
-        Directory.CreateDirectory(Path.GetDirectoryName(excludePath)!);
-        File.WriteAllText(excludePath, remaining.Length == 0 ? string.Empty : remaining + Environment.NewLine);
+        File.WriteAllText(excludePath, WithoutExcludeBlock(original));
+    }
+
+    private const string BeginExclude = "# >>> ELK_OVERLAY_MANAGED >>>";
+    private const string EndExclude = "# <<< ELK_OVERLAY_MANAGED <<<";
+
+    private static string WithoutExcludeBlock(string text)
+    {
+        var start = text.IndexOf(BeginExclude, StringComparison.Ordinal);
+        if (start < 0) throw new InvalidOperationException("overlay-remove-exclude-block-missing");
+        var end = text.IndexOf(EndExclude, start, StringComparison.Ordinal);
+        if (end < 0) throw new InvalidOperationException("overlay-exclude-block-malformed");
+        // The separator before a new block is ours, even if the user's file had no final newline.
+        if (start > 0 && text[start - 1] == '\n' && text.AsSpan(start).StartsWith(BeginExclude + " v2"))
+            start--;
+        end += EndExclude.Length;
+        if (end < text.Length && text[end] == '\r') end++;
+        if (end < text.Length && text[end] == '\n') end++;
+        return text.Remove(start, end - start);
     }
 
     private static void CaptureSharedHostFilesForRollback(string root, string quarantine)
@@ -496,6 +497,12 @@ public static class OverlayCommands
             .ToArray();
 
         RejectRegisteredLeakage(root, manifest.BaseRevision, registrations.Select(item => item.Path));
+        foreach (var (path, _) in registrations)
+        {
+            var destination = Path.Combine(root, path);
+            if (!OverlayArchive.IsManagedPath(manifest, path) && (File.Exists(destination) || Directory.Exists(destination)))
+                throw new InvalidOperationException("overlay-register-path-already-exists:" + path);
+        }
 
         var managedRoots = manifest.ManagedRoots
             .Concat(registrations.Select(item => item.Path))
@@ -542,16 +549,17 @@ public static class OverlayCommands
         return 0;
     }
 
-    private static int Install(string[] args)
+    private static int Install(string[] args, bool upgrade)
     {
         var root = RequireGitRoot(GetOption(args, "--root", "."));
         if (!string.Equals(RequireOption(args, "--mode"), "overlay", StringComparison.Ordinal))
         {
             return Fail("overlay-install-requires-mode-overlay");
         }
-        var hostMode = NormalizeHostMode(GetOption(args, "--host-mode", "clean"));
-        var productId = GetOption(args, "--product-id", "engloop-overlay");
-        var repositoryId = GetOption(args, "--repository-id", string.Empty);
+        var prior = upgrade ? ReadManifest(root) : null;
+        var hostMode = NormalizeHostMode(prior?.HostMode ?? GetOption(args, "--host-mode", "clean"));
+        var productId = prior?.ProductId ?? GetOption(args, "--product-id", "engloop-overlay");
+        var repositoryId = prior?.RepositoryId ?? GetOption(args, "--repository-id", string.Empty);
         if (string.IsNullOrWhiteSpace(repositoryId))
         {
             repositoryId = DeriveRepositoryIdentity(root);
@@ -559,12 +567,25 @@ public static class OverlayCommands
         var toolVersion = RequireOption(args, "--tool-version");
         var toolNupkg = RequireExistingFile(args, "--tool-nupkg");
         var extensionSource = RequireExistingFile(args, "--extension-archive");
+        var sekAssets = Path.GetFullPath(GetOption(args, "--sek-assets", Path.GetDirectoryName(toolNupkg)!));
+        var withProcesses = args.Contains("--with-processes", StringComparer.Ordinal);
+        if (withProcesses && hostMode != "clean") return Fail("overlay-processes-require-clean-host");
 
         if (!System.Text.RegularExpressions.Regex.IsMatch(productId, "^[a-z0-9][a-z0-9-]{0,63}$"))
         {
             return Fail("overlay-invalid-product-id");
         }
-        PreflightInstall(root, hostMode);
+        if (prior is null) PreflightInstall(root, hostMode);
+        else
+        {
+            EnsureVerified(root, prior, "all");
+            PreflightRemovalHooks(root, prior.HookNames);
+            if (Version.Parse(toolVersion) <= Version.Parse(prior.ToolVersion))
+                return Fail("overlay-upgrade-requires-newer-version");
+            foreach (var added in GetManagedRoots(hostMode).Except(prior.ManagedRoots, StringComparer.OrdinalIgnoreCase))
+                if (File.Exists(Path.Combine(root, added)) || Directory.Exists(Path.Combine(root, added)))
+                    return Fail("overlay-upgrade-conflict:" + added);
+        }
         var excludePath = GetGitPath(root, "info/exclude");
         var originalExclude = File.Exists(excludePath) ? File.ReadAllText(excludePath) : string.Empty;
         var existingAgentSnapshot = CaptureDirectorySnapshot(root, ".github/agents");
@@ -572,74 +593,117 @@ public static class OverlayCommands
         var existingSpecKitSnapshot = CaptureDirectorySnapshot(root, ".specify");
         var trackedSharedHostMetadata = hostMode == "coexist" && HasTrackedSharedHostMetadata(root);
         var hookSnapshots = CaptureHookSnapshots(root);
-        var created = new List<string>();
+        var existingSkills = CaptureDirectorySnapshot(root, ".github/skills");
+        var upgradeSnapshots = upgrade
+            ? new[] { ".engloop-overlay", ".config", ".vscode" }.Select(path => CaptureDirectorySnapshot(root, path)).ToArray()
+            : [];
+        var patterns = prior is null ? GetExcludePatterns(hostMode) :
+            GetExcludePatterns(hostMode).Union(prior.ExcludePatterns, StringComparer.OrdinalIgnoreCase).ToArray();
         try
         {
-            WriteOverlayExcludes(excludePath, hostMode);
-            Directory.CreateDirectory(Path.Combine(root, ".engloop-overlay", "packages"));
+            WriteManagedExcludeBlock(excludePath, patterns);
+            if (prior is not null)
+            {
+                foreach (var name in new[] { "extension-source", "sek-source" })
+                {
+                    var cached = Path.Combine(root, ".engloop-overlay", "cache", name);
+                    if (Directory.Exists(cached)) Directory.Delete(cached, recursive: true);
+                }
+                File.Delete(Path.Combine(root, ".engloop-overlay", "cache", "extension.zip"));
+                File.Delete(Path.Combine(root, prior.ToolPackageRelativePath));
+            }
+            var packages = Directory.CreateDirectory(Path.Combine(root, ".engloop-overlay", "packages")).FullName;
             Directory.CreateDirectory(Path.Combine(root, ".engloop-overlay", "cache"));
 
-            var packageDestination = Path.Combine(root, ".engloop-overlay", "packages", Path.GetFileName(toolNupkg));
+            var packageDestination = Path.Combine(packages, Path.GetFileName(toolNupkg));
             File.Copy(toolNupkg, packageDestination, overwrite: false);
-            created.Add(packageDestination);
 
             var extensionArchive = MaterializeExtensionArchive(root, extensionSource);
-            created.Add(extensionArchive);
             var extensionSourceDirectory = ExtractExtensionSource(root, extensionArchive);
-            created.Add(extensionSourceDirectory);
-
-            var toolManifest = Path.Combine(root, ".config", "dotnet-tools.json");
-            Directory.CreateDirectory(Path.GetDirectoryName(toolManifest)!);
-            File.WriteAllText(toolManifest, "{\"version\":1,\"isRoot\":true,\"tools\":{}}");
-            created.Add(toolManifest);
-            Run("dotnet", root, "tool", "install", "engloopkit", "--version", toolVersion,
-                "--add-source", Path.Combine(root, ".engloop-overlay", "packages"),
-                "--tool-manifest", toolManifest, "--no-cache");
-            Run("dotnet", root, "tool", "restore", "--tool-manifest", toolManifest,
-                "--add-source", Path.Combine(root, ".engloop-overlay", "packages"), "--no-http-cache");
+            var extensionManifest = File.ReadAllText(Path.Combine(extensionSourceDirectory, "extension.yml"));
+            if (!extensionManifest.Contains("  id: \"engloop\"", StringComparison.Ordinal)
+                || !extensionManifest.Contains($"  version: \"{toolVersion}\"", StringComparison.Ordinal))
+                throw new InvalidDataException("overlay-extension-identity-mismatch");
+            var sekSource = RestorePrivateTools(root, packages, sekAssets, toolVersion);
 
             if (hostMode == "clean")
             {
-                Run("specify", root, "init", "--here", "--force", "--integration", "copilot", "--script", "ps", "--ignore-agent-tools");
-            }
-            else
-            {
+                if (upgrade)
+                    Run("specify", root, "integration", "upgrade", "copilot", "--integration-options", "--commands --events false");
+                else
+                    Run("specify", root, "init", "--here", "--force", "--integration", "copilot", "--script", "ps",
+                        "--ignore-agent-tools", "--integration-options", "--commands --events false");
                 RequireExistingSpecKitHost(root);
+                if (withProcesses)
+                {
+                    Run("specify", root, "extension", "add", "bug");
+                    Run("specify", root, "extension", "add", "assess");
+                }
             }
-            Run("specify", root, "extension", "add", extensionSourceDirectory, "--dev", "--force");
+            foreach (var source in new[] { sekSource, extensionSourceDirectory })
+            {
+                string[] add = ["extension", "add", source, "--dev"];
+                Run("specify", root, upgrade ? [.. add, "--force"] : add);
+            }
             WaitForGeneratedSurface(root);
-            AssertSnapshotPreserved(root, existingAgentSnapshot);
-            AssertSnapshotPreserved(root, existingPromptSnapshot);
+            if (prior is null || hostMode == "coexist")
+            {
+                AssertSnapshotPreserved(root, WithoutManagedFiles(existingAgentSnapshot, prior));
+                AssertSnapshotPreserved(root, WithoutManagedFiles(existingPromptSnapshot, prior));
+            }
+            AssertSnapshotPreserved(root, existingSkills);
             if (trackedSharedHostMetadata)
             {
                 RestoreSharedHostMetadata(root, existingSpecKitSnapshot);
                 AssertSharedHostMetadataPreserved(root, existingSpecKitSnapshot);
             }
 
-            WriteInitialOverlayFiles(root, productId);
-            WriteHookBaselines(root, hookSnapshots);
+            if (!upgrade)
+            {
+                WriteInitialOverlayFiles(root, productId);
+                WriteHookBaselines(root, hookSnapshots);
+            }
+            if (ValidationCommands.ValidateAgentSurfaces(["--root", root, "--command-root", ".specify/extensions/engloop/commands"]) != 0)
+                throw new InvalidOperationException("overlay-invalid-installed-agents");
             InstallHook(root, "pre-commit", "staged", hostMode);
             InstallHook(root, "pre-push", "push", hostMode);
 
             var manifest = CreateCurrentManifest(root, hostMode, productId, repositoryId, toolVersion,
                 Path.GetRelativePath(root, packageDestination).Replace('\\', '/'),
                 ExtensionIdentity(extensionSource, extensionArchive));
+            if (prior is not null)
+            {
+                var roots = manifest.ManagedRoots.Union(prior.ManagedRoots, StringComparer.OrdinalIgnoreCase).ToArray();
+                var files = OverlayArchive.CaptureStableFiles(root, roots, [OverlayManifest.ManagedManifestPath]);
+                RejectSecretLikePaths(files);
+                manifest = manifest with { ManagedRoots = roots, ExcludePatterns = patterns, Files = files };
+            }
             WriteManifest(root, manifest);
             EnsureVerified(root, manifest, "all");
-            Console.WriteLine("OVERLAY_INSTALL_PASS");
+            if (upgrade) WriteInitialRegistry(root);
+            Console.WriteLine(upgrade ? "OVERLAY_UPGRADE_PASS" : "OVERLAY_INSTALL_PASS");
             return 0;
         }
         catch
         {
-            RollbackInstall(root, originalExclude, hostMode);
-            RemoveNewDirectoryFiles(root, existingSpecKitSnapshot);
-            RestoreDirectorySnapshot(root, existingAgentSnapshot);
-            RestoreDirectorySnapshot(root, existingPromptSnapshot);
-            RestoreDirectorySnapshot(root, existingSpecKitSnapshot);
+            if (!upgrade) RollbackInstall(root, originalExclude, hostMode);
+            else File.WriteAllText(excludePath, originalExclude);
+            foreach (var snapshot in upgradeSnapshots.Concat([existingSpecKitSnapshot, existingSkills, existingAgentSnapshot, existingPromptSnapshot]))
+            {
+                RemoveNewDirectoryFiles(root, snapshot);
+                RestoreDirectorySnapshot(root, snapshot);
+            }
             RestoreHookSnapshots(root, hookSnapshots);
             throw;
         }
     }
+
+    private static DirectorySnapshot WithoutManagedFiles(DirectorySnapshot snapshot, OverlayManifest? prior)
+        => prior is null ? snapshot : snapshot with
+        {
+            Files = snapshot.Files.Where(file => !OverlayArchive.IsManagedPath(prior, snapshot.RelativeDirectory + "/" + file.Key))
+                .ToDictionary(StringComparer.OrdinalIgnoreCase)
+        };
 
     private static int Verify(string[] args)
     {
@@ -726,6 +790,11 @@ public static class OverlayCommands
 
         var hostMode = NormalizeHostMode(manifest.HostMode);
         PreflightInstall(root, hostMode);
+        foreach (var managed in manifest.ManagedRoots)
+        {
+            var destination = Path.Combine(root, NormalizeRegisteredPath(root, managed));
+            if (File.Exists(destination) || Directory.Exists(destination)) return Fail("overlay-unpack-collision:" + managed);
+        }
         var excludePath = GetGitPath(root, "info/exclude");
         var originalExclude = File.Exists(excludePath) ? File.ReadAllText(excludePath) : string.Empty;
         var existingAgentSnapshot = CaptureDirectorySnapshot(root, ".github/agents");
@@ -736,7 +805,6 @@ public static class OverlayCommands
         {
             WriteManagedExcludeBlock(excludePath, manifest.ExcludePatterns);
             OverlayArchive.ExtractArchive(input, root, manifest);
-            WriteManifest(root, manifest);
             WriteHookBaselines(root, hookSnapshots);
             if (hostMode == "coexist")
             {
@@ -746,7 +814,12 @@ public static class OverlayCommands
                 {
                     throw new InvalidOperationException("overlay-archive-missing-extension-source");
                 }
-                Run("specify", root, "extension", "add", sourceDirectory, "--dev", "--force");
+                if (!HasTrackedSharedHostMetadata(root))
+                {
+                    var sek = Path.Combine(root, ".engloop-overlay", "cache", "sek-source");
+                    if (Directory.Exists(sek)) Run("specify", root, "extension", "add", sek, "--dev", "--force");
+                    Run("specify", root, "extension", "add", sourceDirectory, "--dev", "--force");
+                }
                 WaitForGeneratedSurface(root);
                 AssertSnapshotPreserved(root, existingAgentSnapshot);
                 AssertSnapshotPreserved(root, existingPromptSnapshot);
@@ -756,6 +829,12 @@ public static class OverlayCommands
 
             var packageDirectory = Path.GetDirectoryName(Path.Combine(root, manifest.ToolPackageRelativePath))!;
             Run("dotnet", root, "tool", "restore", "--add-source", packageDirectory);
+            // The target checkout may have different predecessor hooks.
+            var baselines = OverlayArchive.CaptureFiles(root, [".engloop-overlay/hooks"]);
+            manifest = manifest with { Files = manifest.Files.Where(file =>
+                    !file.RelativePath.StartsWith(".engloop-overlay/hooks/", StringComparison.Ordinal))
+                .Concat(baselines).OrderBy(file => file.RelativePath, StringComparer.Ordinal).ToArray() };
+            WriteManifest(root, manifest);
             EnsureVerified(root, manifest, "all");
             Console.WriteLine("OVERLAY_UNPACK_PASS");
             return 0;
@@ -763,6 +842,12 @@ public static class OverlayCommands
         catch
         {
             RollbackInstall(root, originalExclude, hostMode);
+            foreach (var registered in manifest.ManagedRoots.Except(GetManagedRoots(hostMode), StringComparer.OrdinalIgnoreCase))
+            {
+                var path = Path.Combine(root, registered);
+                if (File.Exists(path)) File.Delete(path);
+                if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+            }
             RemoveNewDirectoryFiles(root, existingSpecKitSnapshot);
             RestoreDirectorySnapshot(root, existingAgentSnapshot);
             RestoreDirectorySnapshot(root, existingPromptSnapshot);
@@ -877,32 +962,26 @@ public static class OverlayCommands
             }
         }
 
-        foreach (var managedRoot in manifest.ManagedRoots)
-        {
-            var directoryPattern = "/" + managedRoot.TrimEnd('/') + "/";
-            var isDirectory = manifest.ExcludePatterns.Any(pattern => string.Equals(pattern, directoryPattern, StringComparison.OrdinalIgnoreCase));
-            var probe = isDirectory ? managedRoot.TrimEnd('/') + "/.elk-overlay-probe" : managedRoot;
-            var ignored = Run("git", root, ["check-ignore", "-q", "--no-index", "--", probe], throwOnFailure: false).ExitCode == 0;
-            if (!ignored)
-            {
-                throw new InvalidOperationException($"overlay-managed-root-not-ignored:{managedRoot}");
-            }
-        }
-
+        var probes = manifest.ManagedRoots.ToDictionary(path => path, path =>
+            manifest.ExcludePatterns.Contains("/" + path.TrimEnd('/') + "/", StringComparer.OrdinalIgnoreCase)
+                ? path.TrimEnd('/') + "/.elk-overlay-probe" : path);
+        var paths = probes.Values.Concat(currentFiles.Select(file => file.RelativePath)).Distinct(StringComparer.Ordinal);
+        var check = Run("git", root, ["check-ignore", "--no-index", "-z", "--stdin"], false, string.Join('\0', paths) + '\0');
+        if (check.ExitCode > 1) throw new InvalidOperationException("overlay-check-ignore-failed:" + check.StandardError);
+        var ignored = check.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
+        foreach (var (managedRoot, probe) in probes)
+            if (!ignored.Contains(probe)) throw new InvalidOperationException($"overlay-managed-root-not-ignored:{managedRoot}");
         foreach (var file in currentFiles)
-        {
-            var ignored = Run("git", root, ["check-ignore", "-q", "--", file.RelativePath], throwOnFailure: false).ExitCode == 0;
-            if (!ignored)
-            {
-                throw new InvalidOperationException($"overlay-managed-path-not-ignored:{file.RelativePath}");
-            }
-        }
+            if (!ignored.Contains(file.RelativePath)) throw new InvalidOperationException($"overlay-managed-path-not-ignored:{file.RelativePath}");
 
         return currentFiles;
     }
 
     private static void PreflightInstall(string root, string hostMode)
     {
+        if (!PathEquals(GetGitPath(root, "hooks"), Path.Combine(root, ".git", "hooks")))
+            throw new InvalidOperationException("overlay-requires-repository-local-hooks");
+        var trackedPaths = Git(root, "ls-files", "-z").Split('\0', StringSplitOptions.RemoveEmptyEntries);
         foreach (var managedRoot in GetManagedRoots(hostMode))
         {
             var full = Path.Combine(root, managedRoot.Replace('/', Path.DirectorySeparatorChar));
@@ -911,8 +990,8 @@ public static class OverlayCommands
                 throw new InvalidOperationException($"overlay-install-conflict:{managedRoot}");
             }
 
-            var tracked = Git(root, "ls-files", "--", managedRoot).Trim();
-            if (!string.IsNullOrWhiteSpace(tracked))
+            if (trackedPaths.Any(path => path.Equals(managedRoot, StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith(managedRoot + "/", StringComparison.OrdinalIgnoreCase)))
             {
                 throw new InvalidOperationException($"overlay-install-tracked-conflict:{managedRoot}");
             }
@@ -942,6 +1021,15 @@ public static class OverlayCommands
         {
             throw new InvalidOperationException("overlay-coexist-requires-spec-kit-host");
         }
+        var path = Path.Combine(hostRoot, "integration.json");
+        if (!File.Exists(path)) throw new InvalidOperationException("overlay-copilot-integration-missing");
+        using var json = JsonDocument.Parse(File.ReadAllText(path));
+        var host = json.RootElement;
+        if (!host.TryGetProperty("default_integration", out var current) || current.GetString() != "copilot"
+            || !host.TryGetProperty("integration_settings", out var integrations)
+            || !integrations.TryGetProperty("copilot", out var copilot)
+            || !copilot.TryGetProperty("invoke_separator", out var separator) || separator.GetString() != ".")
+            throw new InvalidOperationException("overlay-requires-copilot-commands-layout: select --commands before installation");
     }
 
     private static bool HasTrackedSharedHostMetadata(string root)
@@ -997,31 +1085,16 @@ public static class OverlayCommands
     {
         Directory.CreateDirectory(Path.GetDirectoryName(excludePath)!);
         var existing = File.Exists(excludePath) ? File.ReadAllText(excludePath) : string.Empty;
-        const string begin = "# >>> ELK_OVERLAY_MANAGED >>>";
-        const string end = "# <<< ELK_OVERLAY_MANAGED <<<";
-        var beginIndex = existing.IndexOf(begin, StringComparison.Ordinal);
-        if (beginIndex >= 0)
-        {
-            var endIndex = existing.IndexOf(end, beginIndex, StringComparison.Ordinal);
-            if (endIndex < 0)
-            {
-                throw new InvalidOperationException("overlay-exclude-block-malformed");
-            }
-            existing = existing.Remove(beginIndex, endIndex + end.Length - beginIndex);
-        }
-
-        var lines = new List<string>();
-        var prefix = existing.Trim();
-        if (prefix.Length > 0) lines.Add(prefix);
-        lines.Add(begin);
-        lines.AddRange(patterns.Distinct(StringComparer.OrdinalIgnoreCase));
-        lines.Add(end);
-        File.WriteAllText(excludePath, string.Join(Environment.NewLine, lines) + Environment.NewLine);
+        if (existing.Contains(BeginExclude, StringComparison.Ordinal)) existing = WithoutExcludeBlock(existing);
+        var entries = string.Join('\n', patterns.Distinct(StringComparer.OrdinalIgnoreCase));
+        File.WriteAllText(excludePath, $"{existing}\n{BeginExclude} v2\n{entries}\n{EndExclude}\n");
     }
 
     private static string NormalizeRegisteredPath(string root, string path)
     {
         var normalized = OverlayArchive.NormalizeRelativePath(root, path);
+        if (normalized.IndexOfAny(['\r', '\n', '*', '?', '[', ']']) >= 0 || normalized.EndsWith(' '))
+            throw new InvalidOperationException("overlay-register-requires-literal-path");
         if (string.Equals(normalized, ".git", StringComparison.OrdinalIgnoreCase)
             || normalized.StartsWith(".git/", StringComparison.OrdinalIgnoreCase))
         {
@@ -1068,17 +1141,60 @@ public static class OverlayCommands
         }
 
         var priorInvocation = File.Exists(priorPath)
-            ? "\"$HOOK_DIR/" + Path.GetFileName(priorPath) + "\" \"$@\"\n"
-            : string.Empty;
+            ? (mode == "push" ? "printf '%s' \"$updates\" | " : "") + "\"$(dirname \"$0\")/" + Path.GetFileName(priorPath) + "\" \"$@\""
+            : "";
+        var guard = mode == "staged" ? """
+    changed=$(git diff --cached --name-only --no-renames --diff-filter=ACMT -- "$@")
+    if [ -n "$changed" ]; then
+        printf 'overlay-managed-path-staged:%s\n' "$changed" >&2
+        exit 1
+    fi
+""" : $$"""
+    while read -r local_ref new remote_ref old; do
+        case "$new" in ''|0000000000000000000000000000000000000000) continue ;; esac
+        base={{Git(root, "rev-parse", "HEAD").Trim()}}
+        if git cat-file -e "$old^{commit}" 2>/dev/null; then
+            leak=$(git rev-list -1 --full-history "$new" "^$old" "^$base" -- "$@")
+        else
+            leak=$(git rev-list -1 --full-history "$new" "^$base" -- "$@")
+        fi
+        if [ -n "$leak" ]; then
+            printf 'overlay-managed-path-in-history:%s\n' "$leak" >&2
+            exit 1
+        fi
+    done
+""";
+        var runGuard = mode == "push" ? """
+updates=$(cat; printf .)
+updates=${updates%.}
+printf '%s' "$updates" | check_overlay
+""" : "check_overlay";
         var content = $$"""
 #!/bin/sh
 # ELK_OVERLAY_HOOK
 set -eu
-ROOT="$(git rev-parse --show-toplevel)"
-HOOK_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-{{priorInvocation}}exec dotnet tool run engloopkit -- overlay verify --root "$ROOT" --mode {{mode}}
+check_overlay() {
+    set --
+    active=false
+    while IFS= read -r entry; do
+        case "$entry" in
+            '{{BeginExclude}}'*) active=true ;;
+            '{{EndExclude}}'*) break ;;
+            /.specify/extensions/.registry|/.specify/extensions.yml) continue ;;
+            /*) if $active; then
+                    entry=${entry#/}
+                    set -- "$@" ":(top,literal,icase)${entry%/}"
+                fi ;;
+        esac
+    done < "$(git rev-parse --git-path info/exclude)"
+    if [ "$#" -eq 0 ]; then echo 'overlay-exclude-block-missing' >&2; exit 1; fi
+{{guard}}
+}
+{{runGuard}}
+{{priorInvocation}}
+
 """;
-        File.WriteAllText(path, content);
+        File.WriteAllText(path, content.ReplaceLineEndings("\n"));
         if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
         {
             File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
@@ -1208,6 +1324,53 @@ HOOK_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
         return Path.GetDirectoryName(manifests[0])!;
     }
 
+    private static string RestorePrivateTools(string root, string packages, string sekAssets, string version)
+    {
+        using var resource = typeof(OverlayCommands).Assembly.GetManifestResourceStream("sek-release.json")!;
+        using var release = JsonDocument.Parse(resource);
+        var artifacts = release.RootElement.GetProperty("artifacts");
+        foreach (var asset in artifacts.EnumerateObject())
+        {
+            var name = asset.Value.GetProperty("name").GetString()!;
+            var path = Path.Combine(packages, name);
+            var source = Path.Combine(sekAssets, name);
+            if (!PathEquals(source, path)) File.Copy(source, path, overwrite: true);
+            if (OverlayArchive.Sha256File(path) != asset.Value.GetProperty("sha256").GetString())
+                throw new InvalidDataException("overlay-sek-digest-mismatch:" + name);
+        }
+
+        var sek = release.RootElement.GetProperty("version").GetString();
+        var manifest = new
+        {
+            version = 1, isRoot = true,
+            tools = new Dictionary<string, object>
+            {
+                ["engloopkit"] = new { version, commands = new[] { "engloopkit" } },
+                ["specexplorerkit.tool"] = new { version = sek, commands = new[] { "sek" } },
+            },
+        };
+        Directory.CreateDirectory(Path.Combine(root, ".config"));
+        var pathToManifest = Path.Combine(root, ".config", "dotnet-tools.json");
+        File.WriteAllText(pathToManifest, JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }));
+        var config = Path.Combine(packages, "NuGet.Config");
+        File.WriteAllText(config, """<configuration><packageSources><clear/><add key="overlay" value="."/></packageSources></configuration>""");
+        Run("dotnet", root, "tool", "restore", "--tool-manifest", pathToManifest, "--configfile", config);
+        var cache = Environment.GetEnvironmentVariable("NUGET_PACKAGES")
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages");
+        foreach (var package in new[] { ("engloopkit", version), ("specexplorerkit.tool", sek!) })
+        {
+            var (id, pinnedVersion) = package;
+            var name = $"{id}.{pinnedVersion}.nupkg";
+            var packaged = Directory.GetFiles(packages).Single(path => Path.GetFileName(path).Equals(name, StringComparison.OrdinalIgnoreCase));
+            var restored = Path.Combine(cache, id, pinnedVersion, name);
+            if (!File.Exists(restored) || OverlayArchive.Sha256File(restored) != OverlayArchive.Sha256File(packaged))
+                throw new InvalidOperationException("overlay-tool-cache-mismatch:" + id);
+        }
+        var sekSource = Path.Combine(root, ".engloop-overlay", "cache", "sek-source");
+        ZipFile.ExtractToDirectory(Path.Combine(packages, artifacts.GetProperty("extension").GetProperty("name").GetString()!), sekSource);
+        return sekSource;
+    }
+
     private static void WriteInitialOverlayFiles(string root, string productId)
     {
         File.WriteAllText(Path.Combine(root, "NORTHSTAR.md"), "# Northstar\n\n- **Status:** overlay-local draft\n- **Product ID:** " + productId + "\n\nUse `/speckit.engloop.01-northstar` to establish evidence-backed direction.\n");
@@ -1240,14 +1403,25 @@ HOOK_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
         };
         Directory.CreateDirectory(Path.Combine(root, ".engloop"));
         File.WriteAllText(Path.Combine(root, ".engloop", "config.json"), JsonSerializer.Serialize(config, new JsonSerializerOptions { WriteIndented = true }));
+        WriteInitialRegistry(root);
+    }
+
+    private static void WriteInitialRegistry(string root)
+    {
+        var registry = Path.Combine(root, ".engloop", "numbering-registry.md");
+        if (File.Exists(registry)) return;
+        var globalIds = NumberingRegistry.Prefixes.Except(["MIT", "LEARN", "RPI"]);
+        File.WriteAllText(registry,
+            "# Numbering registry\n\nReserve the next unused ID by advancing its counter before creation.\n\n" +
+            "| Type | Next number |\n|---|---|\n" + string.Concat(globalIds.Select(prefix => $"| {prefix} | 001 |\n")));
     }
 
     private static void WaitForGeneratedSurface(string root)
     {
         const int attempts = 20;
         const int delayMilliseconds = 150;
-        var expectedAgents = EngLoopCommandIds.Select(id => id + ".agent.md").OrderBy(name => name, StringComparer.Ordinal).ToArray();
-        var expectedPrompts = EngLoopCommandIds.Select(id => id + ".prompt.md").OrderBy(name => name, StringComparer.Ordinal).ToArray();
+        var expectedAgents = ValidationCommands.ExpectedIds.Select(id => id + ".agent.md").OrderBy(name => name, StringComparer.Ordinal).ToArray();
+        var expectedPrompts = ValidationCommands.ExpectedIds.Select(id => id + ".prompt.md").OrderBy(name => name, StringComparer.Ordinal).ToArray();
         var actualAgentCount = 0;
         var actualPromptCount = 0;
         IReadOnlyDictionary<string, string>? prior = null;
@@ -1415,13 +1589,16 @@ HOOK_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
     private static ProcessResult Run(string fileName, string workingDirectory, params string[] arguments)
         => Run(fileName, workingDirectory, arguments, throwOnFailure: true);
 
-    private static ProcessResult Run(string fileName, string workingDirectory, string[] arguments, bool throwOnFailure)
+    private static ProcessResult Run(string fileName, string workingDirectory, string[] arguments, bool throwOnFailure, string? input = null)
     {
         var start = new ProcessStartInfo(fileName)
         {
             WorkingDirectory = workingDirectory,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            RedirectStandardInput = input is not null,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardInputEncoding = input is null ? null : new UTF8Encoding(false),
             UseShellExecute = false,
         };
         foreach (var argument in arguments)
@@ -1430,13 +1607,21 @@ HOOK_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
         }
 
         using var process = Process.Start(start) ?? throw new InvalidOperationException($"overlay-process-start-failed:{fileName}");
-        var stdout = process.StandardOutput.ReadToEnd();
-        var stderr = process.StandardError.ReadToEnd();
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        if (input is not null)
+        {
+            process.StandardInput.Write(input);
+            process.StandardInput.Close();
+        }
         process.WaitForExit();
+        var stdout = output.GetAwaiter().GetResult();
+        var stderr = error.GetAwaiter().GetResult();
         var result = new ProcessResult(process.ExitCode, stdout, stderr);
         if (throwOnFailure && result.ExitCode != 0)
         {
-            throw new InvalidOperationException($"overlay-command-failed:{fileName}:{result.ExitCode}:{stderr.Trim()}");
+            var reason = string.IsNullOrWhiteSpace(stderr) ? stdout : stderr;
+            throw new InvalidOperationException($"overlay-command-failed:{fileName}:{result.ExitCode}:{reason.Trim()}");
         }
         return result;
     }

@@ -40,24 +40,12 @@ public sealed class ToolSurfaceFailureTests : IDisposable
     }
 
     [Fact]
-    public void ValidateCommands_rejectsMissingNameAndNullPolicyItems()
+    public void ValidateCommands_rejectsMissingOrEmptyNames()
     {
         CopyCommandSurface();
         var commands = Path.Combine(_root, "extensions", "engloopkit", "commands");
         var stage02 = Path.Combine(commands, "speckit.engloop.02-scaffold.md");
         File.WriteAllText(stage02, File.ReadAllText(stage02).Replace("name: speckit.engloop.02-scaffold", "# name removed", StringComparison.Ordinal));
-        Assert.Equal(1, ValidationCommands.ValidateCommands(["--root", _root]));
-
-        CopyCommandSurface();
-        File.WriteAllText(stage02, File.ReadAllText(stage02).Replace("tools: [read, search, edit, execute, web]", "tools: [null]", StringComparison.Ordinal));
-        Assert.Equal(1, ValidationCommands.ValidateCommands(["--root", _root]));
-
-        CopyCommandSurface();
-        File.WriteAllText(stage02, File.ReadAllText(stage02).Replace("agents: []", "agents: [null]", StringComparison.Ordinal));
-        Assert.Equal(1, ValidationCommands.ValidateCommands(["--root", _root]));
-
-        CopyCommandSurface();
-        File.WriteAllText(stage02, File.ReadAllText(stage02).Replace("agents: []", "# agents absent", StringComparison.Ordinal));
         Assert.Equal(1, ValidationCommands.ValidateCommands(["--root", _root]));
 
         CopyCommandSurface();
@@ -84,20 +72,27 @@ public sealed class ToolSurfaceFailureTests : IDisposable
         Assert.Equal(1, ValidationCommands.ValidateCommands(["--root", _root]));
     }
 
+    [Theory]
+    [InlineData("tools: [read]")]
+    [InlineData("agents: []")]
+    [InlineData("hooks: {}")]
+    [InlineData("target: vscode")]
+    [InlineData("user-invocable: false")]
+    public void ValidateCommands_rejectsHostRestrictions(string restriction)
+    {
+        CopyCommandSurface();
+        var path = Path.Combine(_root, "extensions", "engloopkit", "commands", "speckit.engloop.02-scaffold.md");
+        var text = File.ReadAllText(path).Replace("user-invocable: true", restriction.StartsWith("user-",
+            StringComparison.Ordinal) ? restriction : "user-invocable: true\n" + restriction, StringComparison.Ordinal);
+        File.WriteAllText(path, text);
+        Assert.Equal(1, ValidationCommands.ValidateCommands(["--root", _root]));
+    }
+
     [Fact]
-    public void ValidateCommands_rejectsToolsAgentsAndTerminalHandoffPolicy()
+    public void ValidateCommands_rejectsTerminalHandoffs()
     {
         CopyCommandSurface();
         var commands = Path.Combine(_root, "extensions", "engloopkit", "commands");
-        var stage02 = Path.Combine(commands, "speckit.engloop.02-scaffold.md");
-        File.WriteAllText(stage02, File.ReadAllText(stage02).Replace("tools: [read, search, edit, execute, web]", "tools: [read]", StringComparison.Ordinal));
-        Assert.Equal(1, ValidationCommands.ValidateCommands(["--root", _root]));
-
-        CopyCommandSurface();
-        File.WriteAllText(stage02, File.ReadAllText(stage02).Replace("agents: []", "agents: [Explore]", StringComparison.Ordinal));
-        Assert.Equal(1, ValidationCommands.ValidateCommands(["--root", _root]));
-
-        CopyCommandSurface();
         var stage31 = Path.Combine(commands, "speckit.engloop.31-token-efficiency-implement.md");
         File.WriteAllText(stage31, File.ReadAllText(stage31).Replace("\n---", "\nhandoffs: []\n---", StringComparison.Ordinal));
         Assert.Equal(1, ValidationCommands.ValidateCommands(["--root", _root]));
@@ -105,14 +100,6 @@ public sealed class ToolSurfaceFailureTests : IDisposable
         CopyCommandSurface();
         var stage42 = Path.Combine(commands, "speckit.engloop.42-learnings-pyramid.md");
         File.WriteAllText(stage42, File.ReadAllText(stage42).Replace("\n---", "\nhandoffs: []\n---", StringComparison.Ordinal));
-        Assert.Equal(1, ValidationCommands.ValidateCommands(["--root", _root]));
-
-        CopyCommandSurface();
-        File.WriteAllText(stage02, File.ReadAllText(stage02).Replace("tools: [read, search, edit, execute, web]", "# tools absent", StringComparison.Ordinal));
-        Assert.Equal(1, ValidationCommands.ValidateCommands(["--root", _root]));
-
-        CopyCommandSurface();
-        File.WriteAllText(stage02, File.ReadAllText(stage02).Replace("agents: []", "agents: invalid", StringComparison.Ordinal));
         Assert.Equal(1, ValidationCommands.ValidateCommands(["--root", _root]));
     }
 
@@ -372,18 +359,34 @@ public sealed class ToolSurfaceFailureTests : IDisposable
     }
 
     [Fact]
-    public void ValidateAgentSurfaces_rejectsCheckedInAgentLifecycleDrift()
+    public void ValidateAgentSurfaces_rejectsHooksAndHostSpecificTargets()
     {
         CopyCommandSurface();
-        CopyPromptSurface();
-        var agent = Path.Combine(_root, ".github", "agents", "speckit.engloop.21-postmortem.agent.md");
-        var text = File.ReadAllText(agent);
-        text = text.Replace("operations-hook start postmortem", "operations-hook temporary-swap postmortem", StringComparison.Ordinal)
-            .Replace("operations-hook subagent-start postmortem", "operations-hook start postmortem", StringComparison.Ordinal)
-            .Replace("operations-hook temporary-swap postmortem", "operations-hook subagent-start postmortem", StringComparison.Ordinal);
-        File.WriteAllText(agent, text);
+        CopyPromptSurface(overwrite: true);
+        Assert.Equal(0, ValidationCommands.ValidateAgentSurfaces(["--root", _root]));
 
-        Assert.Equal(1, ValidationCommands.ValidateAgentSurfaces(["--root", _root]));
+        var agent = Path.Combine(_root, ".github", "agents", "speckit.engloop.21-postmortem.agent.md");
+        var source = Path.Combine(_root, "extensions", "engloopkit", "commands", "speckit.engloop.21-postmortem.md");
+        foreach (var (path, content, diagnostic) in new[]
+        {
+            (agent, "hooks:\n  SessionStart:\n    - type: command\n      command: dotnet tool run engloopkit validate agent-entry --stage speckit.engloop.21-postmortem --root .\n", "forbidden-agent-hooks"),
+            (source, "hooks:\n  SessionStart:\n    - type: command\n      command: dotnet tool run engloopkit validate agent-entry --stage speckit.engloop.21-postmortem --root .\n", "forbidden-agent-hooks"),
+            (agent, "target: vscode\n", "forbidden-agent-target"),
+            (source, "target: vscode\n", "forbidden-agent-target"),
+        })
+        {
+            CopyCommandSurface();
+            CopyPromptSurface(overwrite: true);
+            var text = File.ReadAllText(path).Replace("\r\n", "\n");
+            File.WriteAllText(path, text.Replace("handoffs:\n", content + "handoffs:\n", StringComparison.Ordinal));
+
+            var error = new StringWriter();
+            var original = Console.Error;
+            Console.SetError(error);
+            try { Assert.Equal(1, ValidationCommands.ValidateAgentSurfaces(["--root", _root])); }
+            finally { Console.SetError(original); }
+            Assert.Contains(diagnostic + ":speckit.engloop.21-postmortem", error.ToString(), StringComparison.Ordinal);
+        }
     }
 
     private void CopyCommandSurface()

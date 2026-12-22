@@ -6,16 +6,16 @@
       "id": "engloop",
       "description": "Ordered evidence-gated delivery, author-side code-review response, operations learning, positive history, handoffs, verified ELK/SEK upgrades, stewardship, publication, and private overlay workflow for Spec Kit.",
       "author": "stuartpa",
-      "version": "1.20.0",
-      "download_url": "https://github.com/stuartpa/engloopkit/releases/download/v1.20.0/engloopkit-extension-1.20.0.zip",
-      "sha256": "8fbfd96c843721439e4e6cc15fd309b222ff8ee532fbad78818098d4069e49e2",
+      "version": "1.21.0",
+      "download_url": "https://github.com/stuartpa/engloopkit/releases/download/v1.21.0/engloopkit-extension-1.21.0.zip",
+      "sha256": "",
       "repository": "https://github.com/stuartpa/engloopkit",
       "homepage": "https://github.com/stuartpa/engloopkit",
       "documentation": "https://github.com/stuartpa/engloopkit/blob/main/README.md",
       "changelog": "https://github.com/stuartpa/engloopkit/blob/main/CHANGELOG.md",
       "license": "MIT",
       "requires": {
-        "speckit_version": ">=0.12.0",
+        "speckit_version": ">=1.5.1,<2",
         "tools": [
           {
             "name": "dotnet",
@@ -24,7 +24,7 @@
           },
           {
             "name": "sek",
-            "version": "0.1.3",
+            "version": "0.1.4",
             "required": true
           }
         ]
