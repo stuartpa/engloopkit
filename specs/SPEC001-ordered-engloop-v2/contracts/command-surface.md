@@ -409,7 +409,7 @@ Before accepting the production headers, a disposable fixture MUST:
 4. install only through Spec Kit's supported extension path, without copying or
    rewriting installed agents/prompts;
 5. parse source commands, installed commands, generated agents, and prompts using
-   YamlDotNet 18.1.0 and compare the canonical semantic projection;
+   YamlDotNet 18.1.2 and compare the canonical semantic projection;
 6. assert every required field/subfield survives, every required absence remains
    absent, handoff targets resolve, and prompt precedence is not overridden;
 7. run deterministic source/archive/disposable-install semantic validation; and

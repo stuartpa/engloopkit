@@ -147,10 +147,10 @@ never authorizes operations.
 
 ## Install a release
 
-ELK v1.19.0 requires the **.NET 10 SDK/runtime**. The repository pins SDK `10.0.303`
+ELK v1.20.0 requires the **.NET 10 SDK/runtime**. The repository pins SDK `10.0.303`
 and uses `EngLoopKit.slnx` as its only solution graph.
 
-A released v1.19.0 artifact set contains four immutable assets:
+A released v1.20.0 artifact set contains four immutable assets:
 
 1. `engloopkit.<version>.nupkg` — the root-local .NET tool (`engloopkit`);
 2. `engloopkit-extension-<version>.zip` — the ordered Spec Kit extension (`engloop`);
@@ -164,10 +164,10 @@ not point agent hooks at a sibling build output:
 ```powershell
 # From the consumer root, after downloading the released nupkg to <release-dir>.
 dotnet new tool-manifest --force
-dotnet tool install engloopkit --version 1.19.0 --add-source <release-dir>
+dotnet tool install engloopkit --version 1.20.0 --add-source <release-dir>
 
 # Install the exact released ordered extension archive.
-specify extension add engloop --from <release-dir>/engloopkit-extension-1.19.0.zip
+specify extension add engloop --from <release-dir>/engloopkit-extension-1.20.0.zip
 ```
 
 The extension’s `SessionStart` hook and command body both run:
@@ -215,6 +215,15 @@ pwsh scripts/validate-package.ps1
 command/agent surface, package, and disposable install gates pass. See
 [`specs/SPEC001-ordered-engloop-v2/`](specs/SPEC001-ordered-engloop-v2/) for the v2
 contract and [`LEARNINGS.md`](LEARNINGS.md) for traceable operational lessons.
+Functional validation and readiness collect generated-only coverage against the
+hash-matched binding snapshot. Regenerate the suite if its source or binding no longer
+matches the current evidence and Debug build. Functional validation records the report
+paths and digests; its instrumented coverage is not a complete path disposition.
+`validate reachability` writes `.engloop/out/unreached-paths.json` from the generated-only
+report. Each reviewed direct-only group in `.engloop/coverage/reachability-disposition.json`
+must match the current group `id` and `pathSetSha256`, name its reviewer, and state its
+rationale with an authority path. Missing or stale reviews block readiness; intended
+gaps must return through modeling and functional validation instead of receiving a waiver.
 
 ## Private overlay mode
 
@@ -223,16 +232,16 @@ explicit at install time and does **not** modify tracked `.gitignore` or product
 
 ```powershell
 # Do this in a private bootstrap directory OUTSIDE <git-root>.
-$bootstrap = Join-Path $env:LOCALAPPDATA 'EngLoopKit\bootstrap\1.19.0'
+$bootstrap = Join-Path $env:LOCALAPPDATA 'EngLoopKit\bootstrap\1.20.0'
 New-Item -ItemType Directory -Force $bootstrap | Out-Null
 Push-Location $bootstrap
 dotnet new tool-manifest --force
-dotnet tool install engloopkit --version 1.19.0 --add-source <release-dir>
+dotnet tool install engloopkit --version 1.20.0 --add-source <release-dir>
 
 # <release-dir> contains the downloaded .nupkg and extension .zip.
 dotnet tool run engloopkit -- overlay install --mode overlay --root <git-root> `
-  --tool-version 1.19.0 --tool-nupkg <release-dir>\engloopkit.1.19.0.nupkg `
-  --extension-archive <release-dir>\engloopkit-extension-1.19.0.zip
+  --tool-version 1.20.0 --tool-nupkg <release-dir>\engloopkit.1.20.0.nupkg `
+  --extension-archive <release-dir>\engloopkit-extension-1.20.0.zip
 Pop-Location
 ```
 

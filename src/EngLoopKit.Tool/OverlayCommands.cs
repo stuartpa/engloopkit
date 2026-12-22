@@ -1246,6 +1246,10 @@ HOOK_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
     {
         const int attempts = 20;
         const int delayMilliseconds = 150;
+        var expectedAgents = EngLoopCommandIds.Select(id => id + ".agent.md").OrderBy(name => name, StringComparer.Ordinal).ToArray();
+        var expectedPrompts = EngLoopCommandIds.Select(id => id + ".prompt.md").OrderBy(name => name, StringComparer.Ordinal).ToArray();
+        var actualAgentCount = 0;
+        var actualPromptCount = 0;
         IReadOnlyDictionary<string, string>? prior = null;
         for (var attempt = 0; attempt < attempts; attempt++)
         {
@@ -1258,10 +1262,10 @@ HOOK_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
                 ? Directory.GetFiles(promptsDirectory, "speckit.engloop.*.prompt.md", SearchOption.TopDirectoryOnly)
                 : [];
 
-            var expectedAgents = EngLoopCommandIds.Select(id => id + ".agent.md").OrderBy(name => name, StringComparer.Ordinal).ToArray();
-            var expectedPrompts = EngLoopCommandIds.Select(id => id + ".prompt.md").OrderBy(name => name, StringComparer.Ordinal).ToArray();
             var actualAgents = agents.Select(Path.GetFileName).OrderBy(name => name, StringComparer.Ordinal).ToArray();
             var actualPrompts = prompts.Select(Path.GetFileName).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+            actualAgentCount = actualAgents.Length;
+            actualPromptCount = actualPrompts.Length;
 
             if (actualAgents.SequenceEqual(expectedAgents, StringComparer.Ordinal)
                 && actualPrompts.SequenceEqual(expectedPrompts, StringComparer.Ordinal))
@@ -1285,7 +1289,8 @@ HOOK_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
             Thread.Sleep(delayMilliseconds);
         }
 
-        throw new InvalidOperationException("overlay-generated-agent-surface-did-not-stabilize");
+        throw new InvalidOperationException(
+            $"overlay-generated-agent-surface-did-not-stabilize: agents={actualAgentCount}/{expectedAgents.Length}, prompts={actualPromptCount}/{expectedPrompts.Length}");
     }
 
     private static void WriteManifest(string root, OverlayManifest manifest)

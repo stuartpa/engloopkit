@@ -100,7 +100,7 @@ graph for build/test; no legacy `.sln` or hand-maintained alternate graph is aut
 - SEK v0.1.3 release pinned by exact tool/Modeling/extension artifact SHA-256 values,
   with stateful path replay, model-derived parameterized negative edges, per-path reset,
   `RequireBound`, and a portable single-path generated binding;
-- YamlDotNet 18.1.0, pinned in the physically separate domain-free document-validation
+- YamlDotNet 18.1.2, pinned in the physically separate domain-free document-validation
   component, parses nested source/generated custom-agent frontmatter into canonical
   semantic projections; generic Markdown links, budgets, and set checks otherwise use
   the BCL.
@@ -389,7 +389,7 @@ root migrations remain future, repository-local transactions.
 | `.engloop/learnings/retrieval-cases.json` | Cases covering every current card and at least one source per PM. |
 | 13 exact `extensions/engloopkit/commands/speckit.engloop.*.md` files | Clean v2 picker surface. |
 | New templates listed in target tree | Northstar, runway, split functional/readiness, card, and config contracts. |
-| `components/EngLoopKit.Components.DocumentValidation/*` | Domain-free semantic YAML projection plus link/text-budget/set-coverage/report machinery; pin YamlDotNet 18.1.0 here only. |
+| `components/EngLoopKit.Components.DocumentValidation/*` | Domain-free semantic YAML projection plus link/text-budget/set-coverage/report machinery; pin YamlDotNet 18.1.2 here only. |
 | `src/EngLoopKit.Core/{CommandSurface,EngineeringLoopState,Evidence,LearningsPyramidPolicy,ReadinessGate}.cs` | EngLoop-specific v2 vertical semantics. |
 | `src/EngLoopKit.Tool/*` | Deterministic standalone config/command/learning/install/reachability/readiness CLI; package/tool ID `engloopkit`. |
 | Ten `scripts/*.ps1` files listed above | Reproducible Spec Kit canary/runway/generation/coverage/agent-surface/package/migration orchestration with no hidden alternate path; fresh reports/release manifest go only to `.engloop/out/`. |
@@ -502,7 +502,7 @@ parallel.
 - Add contract-first checks for exact IDs, sole `.engloop/`, exact config/output paths,
   and explicitly scoped current-source/historical-path exemptions.
 - Add `scripts/test-spec-kit-agent-preservation.ps1`; it generates an ignored temporary
-  .NET/YamlDotNet 18.1.0 harness only below `.engloop/out/spec-kit-agent-canary/` and
+  .NET/YamlDotNet 18.1.2 harness only below `.engloop/out/spec-kit-agent-canary/` and
   owns cleanup/retention and a complete mismatch report without adding production code.
 - Build the minimal disposable Spec Kit 0.12.4 preservation fixture that exercises all
   required agent scalar/list/map fields, empty/nonempty subagent policies, nested
@@ -929,7 +929,7 @@ rationale.
 | Prompt `tools` silently replaces agent policy | Medium / High | Require exact prompt agent selection and structural absence of `tools`; test official precedence contract. | Installation FAIL; regenerate from corrected source/generator rather than accepting equal-looking duplicate policy. |
 | Preview hook is unavailable, disabled, or returns a warning code | Medium / High | Strict acceptance pins hook-enabled VS Code; body runs the same validator; trusted durable operations revalidate; setting/version/assurance mode are recorded. | Mark reduced assurance, reject invalid accepted state through trusted tooling, and never claim hook-equivalent blocking from a body or warning. |
 | Editable hook/tool/config weakens entry validation | Low / High | Hook invokes versioned local tool, no editable script/secret; focused workspaces require manual approval for sensitive paths. | Stop acceptance, restore accepted bits/config, and rerun semantic/entry tests. |
-| YAML text checks miss nested semantic drift | Medium / High | Pin YamlDotNet 18.1.0; compare canonical maps/scalars, exact policy sets, and ordered handoffs. | Report exact field-path mismatch and fail package/install; do not add regex exceptions. |
+| YAML text checks miss nested semantic drift | Medium / High | Pin YamlDotNet 18.1.2; compare canonical maps/scalars, exact policy sets, and ordered handoffs. | Report exact field-path mismatch and fail package/install; do not add regex exceptions. |
 
 ## Constitution, Architecture, and Learning Gate — Post-Design
 

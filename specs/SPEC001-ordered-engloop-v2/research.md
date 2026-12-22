@@ -97,7 +97,7 @@ read-only consumer and applied manually inside this feature directory.
 | Spec Kit | Installed CLI is 0.12.4; manifests require `>=0.12.0`. | Test/package against 0.12.4 and retain the public minimum only if an install fixture proves it; otherwise raise the minimum explicitly. |
 | VS Code custom agents | Official documentation supports `description`, `name`, `argument-hint`, `tools`, `agents`, `model`, `user-invocable`, `disable-model-invocation`, `target`, `handoffs`, and Preview `hooks`. Handoffs carry `label`, `agent`, optional `prompt`, optional `send` (default false), and optional `model`. The release machine has VS Code Insiders 1.129.0-insider, commit `29d19ddd1af725baf537b6b328843bcdc2d29ba1`, built 2026-07-09. | Bind all 13 agents to `target: vscode`, visible/protected invocation, exact tools/subagents, review-first handoffs, no `model`, and no deprecated `infer`. Pin this build plus a tracked schema projection for 1.7.0 acceptance; another build must pass the identical canary before support. Treat handoffs as UI navigation only. |
 | VS Code hooks | Agent-scoped hooks are Preview, require `chat.useCustomAgentHooks`, run with VS Code's permissions, and can be edited if repository files are not protected. `SessionStart` runs on the first submitted prompt; exit code 2 blocks, while other nonzero codes are warnings. A prompt body is instruction, not a platform pre-tool interceptor. | Use the exact versioned local-tool validator and return 2 on rejected hook entry. Enable Preview in focused workspaces for strict pre-action enforcement. Run the same body check unconditionally, label hook-disabled use reduced-assurance, and independently gate every accepted durable transition/evidence operation in trusted tooling. Require manual approval for agent/tool/config surfaces. |
-| YAML semantic validation | Required frontmatter contains nested mappings and sequences. YamlDotNet 18.1.0 is MIT-licensed and compatible with the selected runtime. | Pin YamlDotNet 18.1.0 in the domain-free document-validation component and compare parsed semantic projections; do not use line regexes or a handwritten partial YAML parser for release acceptance. |
+| YAML semantic validation | Required frontmatter contains nested mappings and sequences. YamlDotNet 18.1.2 is MIT-licensed and compatible with the selected runtime. | Pin YamlDotNet 18.1.2 in the domain-free document-validation component and compare parsed semantic projections; do not use line regexes or a handwritten partial YAML parser for release acceptance. |
 | SEK | No global tool is installed. Local source declares CLI package 0.1.0, while ARCH004 and the skill describe 0.1.1. Current source HEAD includes model-derived negative edges. | Pin an authoritative SEK Git revision in CI and developer setup. Do not infer a version from conflicting labels. Regeneration uses the pinned source command until a matching release is published. |
 | Git | Installed Git is 2.55.0.windows.2. | Git remains Northstar/card history. Migration uses explicit moves/deletions; no duplicate current snapshots. |
 | Companion extensions | Bundle pins architecture-guard 1.11.0 and tinyspec 1.0.0. | Preserve ARCH001 composition. Tinyspec remains an independently composed capability but is not a Stage 22 route, compatibility path, or fallback. |
@@ -444,7 +444,7 @@ agent, hidden fallback, or post-processing.
 
 The P0 task owns `scripts/test-spec-kit-agent-preservation.ps1`. It creates an ignored
 disposable .NET harness below `.engloop/out/spec-kit-agent-canary/`, pins YamlDotNet
-18.1.0 locally, parses source commands, installed commands, generated agents, and
+18.1.2 locally, parses source commands, installed commands, generated agents, and
 generated prompts, and removes a passing fixture while retaining a failing fixture and
 report. This harness is research/test infrastructure, not production parser code; P4
 implements the governed reusable projection in the document-validation component.
@@ -474,7 +474,9 @@ mechanical.
 
 ### Decision 15 — Compare YAML semantically and keep UX evidence release-scoped
 
-**Decision:** Pin YamlDotNet 18.1.0 in
+The 18.1.2 pin supersedes the original 18.1.0 pin for GHSA-r5w3-c3gf-w53h.
+
+**Decision:** Pin YamlDotNet 18.1.2 in
 `EngLoopKit.Components.DocumentValidation`. Parse frontmatter into a canonical value
 tree: mapping order is irrelevant, scalar type/value is exact, tools and subagents are
 duplicate-free exact sets, and handoff order plus values are exact because order is a
@@ -513,6 +515,6 @@ semantic loss. Separating release evidence from readiness preserves PM001/LEARN0
 - Spec Kit frontmatter preservation is a fail-closed prerequisite experiment with a
   complete pass branch and an explicit smallest-upstream-change branch; it is not an
   unresolved product-policy clarification.
-- YamlDotNet 18.1.0 is the pinned semantic parser; no partial-parser decision remains.
+- YamlDotNet 18.1.2 is the pinned semantic parser; no partial-parser decision remains.
 - PM001–PM004 remain binding and are traced into design and validation.
 - Phase 1 design may proceed.

@@ -63,17 +63,19 @@ $merge
 # Stage 07 functional evidence remains independent and also contributes measured Core
 # coverage to the final whole-product report. Model-derived legal/rejection branches are
 # authoritative behavior evidence and must not disappear from the coverage inventory.
-$functionalCoverageRoot = Join-Path $coverageRoot 'functional'
-$functionalSettings = Join-Path $coverageRoot 'functional.runsettings'
-Write-CoverletRunSettings -Path $functionalSettings
 $functionalPass = Invoke-Checked 'generated functional suite' {
-    dotnet test tests/EngLoopKit.Loop.Generated/ModelProgramTests.csproj -c Debug --nologo `
-        --settings $functionalSettings --collect:'XPlat Code Coverage' `
-        --results-directory $functionalCoverageRoot
+    & (Join-Path $PSScriptRoot 'validate-functional.ps1')
 }
-$functionalJson = Get-ChildItem $functionalCoverageRoot -Recurse -Filter coverage.json -ErrorAction SilentlyContinue |
-    Select-Object -Last 1 -ExpandProperty FullName
-if ($functionalPass -and -not $functionalJson) { throw 'generated functional coverage JSON report missing' }
+if (-not $functionalPass) {
+    throw 'READINESS_NOT_READY: generated functional coverage failed or is missing.'
+}
+
+dotnet run --project src/EngLoopKit.Tool/EngLoopKit.Tool.csproj -- validate reachability --root .
+if ($LASTEXITCODE -ne 0) {
+    throw 'READINESS_NOT_READY: generated-path disposition has not been validated.'
+}
+$functionalEvidence = Get-Content -LiteralPath '.engloop/out/cov002-functional.json' -Raw | ConvertFrom-Json
+$functionalJson = Join-Path $root $functionalEvidence.coverageJson
 
 # Stage 08 direct/property evidence plus real Cobertura output (same collector/version as SEK).
 # The test process has two deterministic partitions: generic/core validation tests and
@@ -145,12 +147,16 @@ else {
 foreach ($moduleId in $packageByModule.Keys) {
     $packageName = $packageByModule[$moduleId]
     $package = $packages[$packageName]
-    $line = if ($package) { [math]::Round(([double]$package.'line-rate') * 100, 2) } else { 0.0 }
-    $branch = if ($package) { [math]::Round(([double]$package.'branch-rate') * 100, 2) } else { 0.0 }
-    $modulePass = $functionalPass -and $directPass -and $architecturePass -and $package -and $line -ge 95.0 -and $branch -ge 95.0
+    $lineRate = if ($package) { [decimal]$package.'line-rate' } else { 0 }
+    $branchRate = if ($package) { [decimal]$package.'branch-rate' } else { 0 }
+    $line = [math]::Round($lineRate * 100, 2)
+    $branch = [math]::Round($branchRate * 100, 2)
+    $linePass = $lineRate -ge 0.95d
+    $branchPass = $branchRate -ge 0.95d
+    $modulePass = $functionalPass -and $directPass -and $architecturePass -and $package -and $linePass -and $branchPass
     if (-not $package) { $failures.Add("missing-coverage-module:$moduleId") | Out-Null }
-    if ($line -lt 95.0) { $failures.Add("line-coverage-below-threshold:${moduleId}:$line") | Out-Null }
-    if ($branch -lt 95.0) { $failures.Add("branch-coverage-below-threshold:${moduleId}:$branch") | Out-Null }
+    if (-not $linePass) { $failures.Add("line-coverage-below-threshold:${moduleId}:$($lineRate * 100)") | Out-Null }
+    if (-not $branchPass) { $failures.Add("branch-coverage-below-threshold:${moduleId}:$($branchRate * 100)") | Out-Null }
     if (-not $functionalPass) { $failures.Add("functional-validation-fail:$moduleId") | Out-Null }
     if (-not $directPass) { $failures.Add("direct-test-fail:$moduleId") | Out-Null }
     if (-not $architecturePass) { $failures.Add("architecture-validation-fail:$moduleId") | Out-Null }

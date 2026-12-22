@@ -5,8 +5,21 @@ All notable changes to EngLoopKit are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [1.20.0] - 2026-12-22
+
 ### Fixed
 
+- Updated YamlDotNet to 18.1.2 to address GHSA-r5w3-c3gf-w53h.
+- Collect non-empty generated-only coverage from the matching Core binding and record
+  functional report digests; reject stale generated bindings and symbols.
+- Reject unverified reachability disposition instead of reporting a false success.
+- Incident and postmortem workflows preserve explicit operator intent and recover
+  interrupted routing while keeping stabilization and authorization gates distinct.
+- Repair routing preserves immutable history and supports bounded, fresh structured
+  proof supplements without treating routing as closure.
+- Stage 21 exposes and describes the SDK/CLI `ask_user` confirmation form as well as
+  the VS Code question tool; explicit requests to analyze one named incident bind
+  directly without an unnecessary confirmation.
 - Stage 21 postmortem collection no longer deadlocks on Copilot CLI/SDK hosts. PascalCase
   hooks on those hosts receive Claude-compatible tool names (`Read`, `Grep`, `Glob`, `Bash`,
   `Write`, `Edit`, `AskUserQuestion`) and `tool_result.text_result_for_llm` without a
@@ -16,6 +29,7 @@ All notable changes to EngLoopKit are documented here. This project adheres to
   `ask_user` confirmation form (`title: Confirm postmortem`, fixed `enum` options, exact
   question `message`) from the host's `User responded: <option>` result. Declines,
   free-form, reordered, or altered forms still never authorize.
+
 ## [1.19.0] - 2026-09-07
 
 ### Fixed

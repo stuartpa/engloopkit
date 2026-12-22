@@ -1,10 +1,10 @@
 {
   "schemaVersion": "1.0",
   "artifactType": "whole-product-readiness",
-  "capturedAtUtc": "2026-09-04T11:05:56.0318992Z",
-  "verdict": "PASS",
-  "coberturaReport": ".engloop\\out\\readiness-coverage\\overlay\\656dd002-719b-48df-9f1a-57b4e0e23845\\coverage.cobertura.xml",
-  "coberturaSha256": "0ae7490ea1fc4d1d2cdd5a846e9c64a2b49fe357e8b84b6efe13ef8e1c1595bc",
+  "capturedAtUtc": "2026-12-22T18:43:46.5932415Z",
+  "verdict": "NOT READY",
+  "coberturaReport": ".engloop\\out\\readiness-coverage\\overlay\\67319648-7577-4335-8485-f2ce484dbb88\\coverage.cobertura.xml",
+  "coberturaSha256": "0cd3b75bd7c2480cd1ac6bf253eba050cb09c644bfaacf27cc0c43fffce0da6b",
   "generatedFunctionalPass": true,
   "directSuitePass": true,
   "architectureValidationPass": true,
@@ -52,23 +52,26 @@
     {
       "id": "core",
       "coverageIdentity": "EngLoopKit.Core",
-      "line": 98.47,
-      "branch": 95.7,
+      "line": 98.39,
+      "branch": 92.65,
       "functionalPass": true,
       "directPass": true,
       "architecturePass": true,
-      "pass": true
+      "pass": false
     },
     {
       "id": "tool",
       "coverageIdentity": "engloopkit",
-      "line": 97.59,
-      "branch": 95.11,
+      "line": 95.76,
+      "branch": 88.64,
       "functionalPass": true,
       "directPass": true,
       "architecturePass": true,
-      "pass": true
+      "pass": false
     }
   ],
-  "failures": []
+  "failures": [
+    "branch-coverage-below-threshold:core:92.65000000000001012523398458",
+    "branch-coverage-below-threshold:tool:88.63999999999999657163129996"
+  ]
 }

@@ -665,6 +665,8 @@ public static class OperationsHookCommands
             {
                 var failure = JsonSerializer.Deserialize<PostmortemBindingFailureRecord>(File.ReadAllText(failurePath));
                 var correlationId = failure is not null && failure.SessionHash == sessionHash
+                    && !string.IsNullOrWhiteSpace(failure.CorrelationId)
+                    && Regex.IsMatch(failure.CorrelationId, "^[a-f0-9]{32}$", RegexOptions.CultureInvariant)
                     ? failure.CorrelationId
                     : Guid.NewGuid().ToString("N");
                 var confirmation = ReadConfirmation(confirmationPath);
@@ -786,6 +788,11 @@ public static class OperationsHookCommands
         prompt = Regex.Replace(prompt, @"`(?<path>\.engloop/postmortems/PM\d{3}[-_][A-Za-z0-9][A-Za-z0-9._-]*\.md)`", "${path}", RegexOptions.CultureInvariant);
         prompt = Regex.Replace(prompt, @"\A\s*I(?:'ve|ve| have)\s+moved\s+you\s+to\s+agent\s+21,\s*", string.Empty,
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var analyzeIncident = Regex.Match(prompt,
+            @"\A\s*(?:(?:please|go ahead and)\s+)?analy[sz]e\s+(?:(?:the|a)\s+)?(?:stabilized\s+)?incident\s+(?<incident>IN\d{3})[.!]?\s*\z",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (analyzeIncident.Success)
+            return ([analyzeIncident.Groups["incident"].Value.ToUpperInvariant()], null, null);
         var numberedMatch = Regex.Match(prompt,
             @"\A\s*(?:(?:please|go ahead and)\s+)?(?:complete|create|start|continue|write)\s+(?<postmortemId>PM\d{3})\s+for\s+(?:incident\s+)?(?<incident>IN\d{3})(?:\s+at\s+(?<postmortem>\.engloop/postmortems/PM\d{3}[-_][A-Za-z0-9][A-Za-z0-9._-]*\.md))?[.!]?\s*\z",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);

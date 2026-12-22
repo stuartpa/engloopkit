@@ -189,6 +189,31 @@ public sealed class OperationsLearningHookTests : IDisposable
     }
 
     [Fact]
+    public void NaturalLanguagePostmortem_scopeAllowsOnlyBoundEditsAndValidationCommands()
+    {
+        var repo = CreateRepository();
+        const string session = "natural-language-postmortem-scope-matrix";
+        const string postmortem = ".engloop/postmortems/PM005-known-incident.md";
+        RunHook(repo, "postmortem", "initialize", "Complete the postmortem for the known stencil incident.", session);
+        var confirmation = AnswerCollection(repo, session, ["IN001"], postmortem, "Confirm", answerByQuestion: true, autoBind: true);
+        AssertPostToolContext(confirmation.Result, "POSTMORTEM_ROUTE_BOUND", "OPERATIONS_LEARNING_SCOPE_ACTIVE");
+
+        foreach (var toolName in new[] { "create_file", "write_file", "edit_file", "insert_edit_into_file", "edit", "create" })
+            AssertBoundGuardContext(RunGuard(repo, session, toolName, new { filePath = postmortem }).Output, postmortem);
+
+        var applyPatch = "*** Begin Patch\n*** Add File: " + postmortem + "\n+draft\n*** End Patch";
+        AssertBoundGuardContext(RunGuard(repo, session, "apply_patch", new { input = applyPatch }).Output, postmortem);
+        var validateCommand = "dotnet tool run engloopkit validate postmortem-learning --root . --incidents IN001 --postmortem " + postmortem;
+        AssertBoundGuardContext(RunGuard(repo, session, "run_in_terminal", new { command = validateCommand }).Output, postmortem);
+        AssertBoundGuardContext(RunGuard(repo, session, "run_in_terminal", new { command = "dotnet tool run sek -- version" }).Output, postmortem);
+
+        AssertPostmortemScopeDenied(RunGuard(repo, session, "write_file", new { filePath = "src/fixture.cs" }));
+        AssertPostmortemScopeDenied(RunGuard(repo, session, "apply_patch", new { input = "*** Delete File: " + postmortem }));
+        AssertPostmortemScopeDenied(RunGuard(repo, session, "apply_patch", new { input = "*** Begin Patch" }));
+        AssertPostmortemScopeDenied(RunGuard(repo, session, "run_in_terminal", new { command = validateCommand + "; whoami" }));
+    }
+
+    [Fact]
     public void NaturalLanguagePostmortem_IN011Pm055ConfirmBindsAndAuthorizesWorkInSameTurn()
     {
         var repo = CreateRepository();
@@ -247,6 +272,46 @@ public sealed class OperationsLearningHookTests : IDisposable
         var confirmationPath = Path.Combine(repo, ".engloop", "out", "postmortem-context", Sha256ForTest(session) + ".confirmation.json");
         Assert.True(File.Exists(confirmationPath));
 
+        var readInput = new { filePath = Path.Combine(repo, ".engloop", "incidents", "IN001_example.md") };
+        var missingResponse = RunHookRaw(repo, ["post-tool", "postmortem"], JsonSerializer.Serialize(new
+        {
+            cwd = repo,
+            session_id = session,
+            tool_name = "read_file",
+            tool_input = readInput,
+        }));
+        Assert.True(Continues(missingResponse), missingResponse.Output + missingResponse.Error);
+        Assert.True(File.Exists(failurePath));
+
+        var isErrorResponse = RunPostTool(repo, session, "read_file", readInput, new { isError = true });
+        Assert.True(Continues(isErrorResponse), isErrorResponse.Output + isErrorResponse.Error);
+        Assert.True(File.Exists(failurePath));
+        var errorResponse = RunPostTool(repo, session, "read_file", readInput, new { error = "tool failed" });
+        Assert.True(Continues(errorResponse), errorResponse.Output + errorResponse.Error);
+        Assert.True(File.Exists(failurePath));
+
+        foreach (var mutate in new Action<JsonObject>[]
+        {
+            failure => failure["SchemaVersion"] = "2.0",
+            failure => failure["SessionHash"] = Sha256ForTest("another-session"),
+            failure => failure["Head"] = new string('c', 40),
+            failure => failure["DiagnosticCode"] = "",
+            failure => failure["Diagnostic"] = "",
+            failure => failure["CorrelationId"] = "",
+            failure => failure["CorrelationId"] = null,
+            failure => failure["CorrelationId"] = "invalid",
+            failure => failure["Incidents"] = new JsonArray("IN002"),
+            failure => failure["Postmortem"] = ".engloop/postmortems/PM999-other.md",
+        })
+        {
+            var failure = JsonNode.Parse(File.ReadAllText(failurePath))!.AsObject();
+            mutate(failure);
+            File.WriteAllText(failurePath, failure.ToJsonString());
+            var rejectedRetry = RunPostTool(repo, session, "read_file", readInput, new { content = "incident read" });
+            AssertPostToolContext(rejectedRetry, "POSTMORTEM_ROUTE_BIND_FAILED");
+            Assert.True(File.Exists(failurePath));
+        }
+
         File.WriteAllText(registryPath, registry);
         var unrelated = RunPostTool(repo, session, "apply_patch", new { input = "*** Begin Patch" }, new { success = true });
         Assert.True(Continues(unrelated), unrelated.Output + unrelated.Error);
@@ -254,7 +319,6 @@ public sealed class OperationsLearningHookTests : IDisposable
         Assert.True(File.Exists(failurePath));
         Assert.True(File.Exists(confirmationPath));
 
-        var readInput = new { filePath = Path.Combine(repo, ".engloop", "incidents", "IN001_example.md") };
         AssertPostmortemCollectionDecision(RunGuard(repo, session, "read_file", readInput), "allow");
         var retried = RunPostTool(repo, session, "read_file", readInput, new { content = "incident read" });
         AssertPostToolContext(retried, "POSTMORTEM_ROUTE_BOUND", "OPERATIONS_LEARNING_SCOPE_ACTIVE");
@@ -2608,6 +2672,129 @@ public sealed class OperationsLearningHookTests : IDisposable
     }
 
     [Theory]
+    [InlineData("gate-mode")]
+    [InlineData("gate-schema")]
+    [InlineData("gate-session")]
+    [InlineData("gate-postmortem")]
+    [InlineData("gate-incidents")]
+    [InlineData("binding-session")]
+    [InlineData("binding-head")]
+    [InlineData("binding-postmortem")]
+    [InlineData("binding-empty-incidents")]
+    [InlineData("binding-authorization")]
+    [InlineData("binding-incidents")]
+    [InlineData("intent-session")]
+    [InlineData("intent-date")]
+    [InlineData("intent-missing")]
+    public void ExplicitOperatorPostmortem_todayReplayRebindsOnlyFromFreshExplicitIntent(string mutation)
+    {
+        var repo = CreateRepository();
+        var incidentDirectory = Path.Combine(repo, ".engloop", "incidents");
+        var incident = Path.Combine(incidentDirectory, "IN001_example.md");
+        var today = DateTime.Today.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
+        File.Move(incident, Path.Combine(incidentDirectory, $"IN001-{today}-fixture.md"));
+        const string session = "today-postmortem-tampered-" + "seed";
+        var sessionHash = Sha256ForTest(session);
+        const string prompt = "Complete post mortem for today's incidents.";
+        RunHostPostmortem(repo, session, "start", "SessionStart", "");
+        var first = RunHostPostmortem(repo, session, "initialize", "UserPromptSubmit", prompt);
+        Assert.Contains("POSTMORTEM_ROUTE_BOUND", first.Output);
+
+        var gatePath = Path.Combine(repo, ".engloop", "out", "operations-learning-gates", sessionHash + ".postmortem.json");
+        var bindingPath = Path.Combine(repo, ".engloop", "out", "postmortem-context", sessionHash + ".binding.json");
+        var intentPath = Path.Combine(repo, ".engloop", "out", "postmortem-context", sessionHash + ".operator-intent.json");
+        switch (mutation)
+        {
+            case "gate-schema":
+                var gateSchema = JsonNode.Parse(File.ReadAllText(gatePath))!;
+                gateSchema["SchemaVersion"] = "2.0";
+                File.WriteAllText(gatePath, gateSchema.ToJsonString());
+                break;
+            case "gate-mode":
+                var gateMode = JsonNode.Parse(File.ReadAllText(gatePath))!;
+                gateMode["Mode"] = "incident";
+                File.WriteAllText(gatePath, gateMode.ToJsonString());
+                break;
+            case "gate-session":
+                var gateSession = JsonNode.Parse(File.ReadAllText(gatePath))!;
+                gateSession["SessionHash"] = Sha256ForTest("another-session");
+                File.WriteAllText(gatePath, gateSession.ToJsonString());
+                break;
+            case "gate-postmortem":
+                var gatePostmortem = JsonNode.Parse(File.ReadAllText(gatePath))!;
+                gatePostmortem["Postmortem"] = null;
+                File.WriteAllText(gatePath, gatePostmortem.ToJsonString());
+                break;
+            case "gate-incidents":
+                var gateIncidents = JsonNode.Parse(File.ReadAllText(gatePath))!;
+                gateIncidents["Incidents"] = new JsonArray();
+                File.WriteAllText(gatePath, gateIncidents.ToJsonString());
+                break;
+            case "binding-session":
+                var bindingSession = JsonNode.Parse(File.ReadAllText(bindingPath))!;
+                bindingSession["SessionHash"] = Sha256ForTest("another-session");
+                File.WriteAllText(bindingPath, bindingSession.ToJsonString());
+                break;
+            case "binding-head":
+                var bindingHead = JsonNode.Parse(File.ReadAllText(bindingPath))!;
+                bindingHead["Head"] = new string('a', 40);
+                File.WriteAllText(bindingPath, bindingHead.ToJsonString());
+                break;
+            case "binding-postmortem":
+                var bindingPostmortem = JsonNode.Parse(File.ReadAllText(bindingPath))!;
+                bindingPostmortem["Postmortem"] = ".engloop/postmortems/PM999-unrelated.md";
+                File.WriteAllText(bindingPath, bindingPostmortem.ToJsonString());
+                break;
+            case "binding-empty-incidents":
+                var emptyBindingIncidents = JsonNode.Parse(File.ReadAllText(bindingPath))!;
+                emptyBindingIncidents["Incidents"] = new JsonArray();
+                File.WriteAllText(bindingPath, emptyBindingIncidents.ToJsonString());
+                break;
+            case "binding-authorization":
+                var bindingAuthorization = JsonNode.Parse(File.ReadAllText(bindingPath))!;
+                bindingAuthorization["Authorization"] = "untrusted";
+                File.WriteAllText(bindingPath, bindingAuthorization.ToJsonString());
+                break;
+            case "binding-incidents":
+                var bindingIncidents = JsonNode.Parse(File.ReadAllText(bindingPath))!;
+                bindingIncidents["Incidents"] = new JsonArray("IN002");
+                File.WriteAllText(bindingPath, bindingIncidents.ToJsonString());
+                break;
+            case "intent-session":
+                var intentSession = JsonNode.Parse(File.ReadAllText(intentPath))!;
+                intentSession["SessionHash"] = Sha256ForTest("another-session");
+                File.WriteAllText(intentPath, intentSession.ToJsonString());
+                break;
+            case "intent-date":
+                var intentDate = JsonNode.Parse(File.ReadAllText(intentPath))!;
+                intentDate["IncidentDate"] = DateTime.Today.AddDays(-1).ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
+                File.WriteAllText(intentPath, intentDate.ToJsonString());
+                break;
+            case "intent-missing":
+                File.Delete(intentPath);
+                break;
+        }
+
+        var resumed = RunHostPostmortem(repo, session, "initialize", "UserPromptSubmit", prompt);
+        if (resumed.Output.Contains("POSTMORTEM_ROUTE_BOUND", StringComparison.Ordinal))
+        {
+            var rebound = JsonNode.Parse(File.ReadAllText(bindingPath))!;
+            var freshIntent = JsonNode.Parse(File.ReadAllText(intentPath))!;
+            Assert.Equal(sessionHash, rebound["SessionHash"]!.GetValue<string>());
+            Assert.Equal("explicit-operator-intent", rebound["Authorization"]!.GetValue<string>());
+            Assert.Equal(new[] { "IN001" }, rebound["Incidents"]!.AsArray().Select(value => value!.GetValue<string>()));
+            Assert.Equal(sessionHash, freshIntent["SessionHash"]!.GetValue<string>());
+            Assert.Equal(today, freshIntent["IncidentDate"]!.GetValue<string>());
+            Assert.Equal(prompt, freshIntent["Prompt"]!.GetValue<string>());
+        }
+        else
+        {
+            Assert.DoesNotContain("OPERATIONS_LEARNING_SCOPE_ACTIVE mode=postmortem", resumed.Output);
+            Assert.DoesNotContain("vscode_askQuestions", resumed.Output);
+        }
+    }
+
+    [Theory]
     [InlineData("Do not complete post mortem for today's incidents.")]
     [InlineData("Can you please make sure all Post Mortem are completed and all RPIs are implemented and pushed to livesite?")]
     [InlineData("\"Ok, do not stop until all incidents/pms/RPIs are completed for today and pushed to livesite\"")]
@@ -3244,6 +3431,22 @@ public sealed class OperationsLearningHookTests : IDisposable
     }
 
     [Theory]
+    [InlineData("Analyze incident IN001.")]
+    [InlineData("Please analyse stabilized incident IN001.")]
+    public void ExplicitOperatorPostmortem_analyzeNamedIncidentBindsWithoutQuestion(string prompt)
+    {
+        var repo = CreateRepository();
+        const string session = "analyze-named-incident";
+        RunHostPostmortem(repo, session, "start", "SessionStart", "");
+
+        var result = RunHostPostmortem(repo, session, "initialize", "UserPromptSubmit", prompt);
+
+        Assert.Contains("POSTMORTEM_ROUTE_BOUND", result.Output);
+        Assert.Contains("authorization=explicit-operator-intent", result.Output);
+        Assert.Contains("postmortem=.engloop/postmortems/PM005-example.md", result.Output);
+    }
+
+    [Theory]
     [InlineData("Please complete PM005 for IN001.", ".engloop/postmortems/PM005-example.md")]
     [InlineData("Please complete PM005 for IN001 at .engloop/postmortems/PM005-explicit-route.md.", ".engloop/postmortems/PM005-explicit-route.md")]
     public void ExplicitOperatorPostmortem_pmFirstRequestUsesCurrentRegistryAndPreservesPath(string prompt, string expectedPostmortem)
@@ -3327,6 +3530,9 @@ public sealed class OperationsLearningHookTests : IDisposable
     [InlineData("Please complete PM006 for IN001.")]
     [InlineData("Please complete PM005 for IN001 at .engloop/postmortems/PM006-wrong.md.")]
     [InlineData("Do not complete the postmortem for IN001.")]
+    [InlineData("Do not analyze incident IN001.")]
+    [InlineData("Should we analyze incident IN001?")]
+    [InlineData("Analyze incident IN001 or IN002.")]
     [InlineData("Could we complete the postmortem for IN001?")]
     [InlineData("The operator said: Complete the postmortem for IN001.")]
     [InlineData("\"Please complete the post mortem for IN001 and implement all repair items.\"")]

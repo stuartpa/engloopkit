@@ -59,7 +59,7 @@ pwsh .\scripts\test-spec-kit-agent-preservation.ps1 -SpecKitVersion 0.12.4 -VsCo
 Expected: an ignored disposable harness below
 `.engloop/out/spec-kit-agent-canary/` installs only through Spec Kit, loads the tracked
 VS Code schema projection, parses source/installed command/agent/prompt YAML with
-YamlDotNet 18.1.0, and proves every required scalar/list/map value and absence. It must
+YamlDotNet 18.1.2, and proves every required scalar/list/map value and absence. It must
 cover empty and nonempty `agents`, nested valid `SessionStart` YAML, branching
 handoffs, terminal agents' absent `handoffs`, exact prompt agent selection, and prompt
 `tools` absence. A passing fixture is removed; a failing fixture/report is retained.
@@ -188,6 +188,14 @@ cover over the failure.
 dotnet run --project .\src\EngLoopKit.Tool -- validate reachability --root .
 pwsh .\scripts\validate-readiness.ps1
 ```
+
+The validator emits `.engloop/out/unreached-paths.json` from the generated-only
+Stage 07 report. Each group lists its exact uncovered line and branch identities.
+Record surviving direct-only groups in `.engloop/coverage/reachability-disposition.json`
+with `schemaVersion: "1.0"` and a `reviews` array. Each review requires the exact `id`
+and `pathSetSha256` from the inventory, `disposition: "reviewed-direct-only"`, and
+non-empty `reviewer`, `rationale`, and repository-relative `authorityPath`. Only use a
+group review when its rationale applies to every listed path.
 
 Expected:
 

@@ -152,6 +152,8 @@ public sealed class ToolValidationCommandTests : IDisposable
         Assert.Equal(1, ValidationCommands.ExecuteReadiness(["emit", "--root", _fixture, "--verdict", "pass", "--evidence", evidenceRelative]));
         WriteReadinessEvidence(evidencePath, line: 94.99);
         Assert.Equal(1, ValidationCommands.ExecuteReadiness(["emit", "--root", _fixture, "--verdict", "pass", "--evidence", evidenceRelative]));
+        WriteReadinessEvidence(evidencePath, branch: 95, measuredBranch: 94.999);
+        Assert.Equal(1, ValidationCommands.ExecuteReadiness(["emit", "--root", _fixture, "--verdict", "pass", "--evidence", evidenceRelative]));
         WriteReadinessEvidence(evidencePath, includeModule: false);
         Assert.Equal(1, ValidationCommands.ExecuteReadiness(["emit", "--root", _fixture, "--verdict", "pass", "--evidence", evidenceRelative]));
         WriteReadinessEvidence(evidencePath, modulePass: false);
@@ -362,12 +364,12 @@ public sealed class ToolValidationCommandTests : IDisposable
         """);
     }
 
-    private static void WriteReadinessEvidence(string path, double line = 100, double branch = 100, bool includeModule = true, bool modulePass = true)
+    private static void WriteReadinessEvidence(string path, double line = 100, double branch = 100, bool includeModule = true, bool modulePass = true, double? measuredBranch = null)
     {
         var root = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path)!, "..", ".."));
         var report = Path.Combine(root, ".engloop", "out", "readiness-coverage", "fixture", "coverage.cobertura.xml");
         Directory.CreateDirectory(Path.GetDirectoryName(report)!);
-        File.WriteAllText(report, $"<coverage><packages><package name=\"fixture\" line-rate=\"{(line / 100).ToString(System.Globalization.CultureInfo.InvariantCulture)}\" branch-rate=\"{(branch / 100).ToString(System.Globalization.CultureInfo.InvariantCulture)}\" /></packages></coverage>");
+        File.WriteAllText(report, $"<coverage><packages><package name=\"fixture\" line-rate=\"{(line / 100).ToString(System.Globalization.CultureInfo.InvariantCulture)}\" branch-rate=\"{((measuredBranch ?? branch) / 100).ToString(System.Globalization.CultureInfo.InvariantCulture)}\" /></packages></coverage>");
         object[] modules = includeModule
             ?
             [

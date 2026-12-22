@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using EngLoopKit.Tool;
 using Xunit;
 
@@ -136,6 +139,32 @@ public sealed class ToolSurfaceFailureTests : IDisposable
     }
 
     [Fact]
+    public void ValidateAgentSurfaces_rejectsMissingDirectoriesAndSurfaceCountDrift()
+    {
+        CopyCommandSurface();
+        CopyPromptSurface();
+        var agents = Path.Combine(_root, ".github", "agents");
+        var prompts = Path.Combine(_root, ".github", "prompts");
+
+        Directory.Delete(agents, recursive: true);
+        Assert.Equal(1, ValidationCommands.ValidateAgentSurfaces(["--root", _root]));
+
+        CopyPromptSurface(overwrite: true);
+        Directory.Delete(prompts, recursive: true);
+        Assert.Equal(1, ValidationCommands.ValidateAgentSurfaces(["--root", _root]));
+
+        CopyPromptSurface(overwrite: true);
+        var extraAgent = Path.Combine(agents, "speckit.engloop.99-extra.agent.md");
+        File.WriteAllText(extraAgent, "---\nname: extra\n---\n");
+        Assert.Equal(1, ValidationCommands.ValidateAgentSurfaces(["--root", _root]));
+        File.Delete(extraAgent);
+
+        var extraPrompt = Path.Combine(prompts, "speckit.engloop.99-extra.prompt.md");
+        File.WriteAllText(extraPrompt, "---\nagent: extra\n---\n");
+        Assert.Equal(1, ValidationCommands.ValidateAgentSurfaces(["--root", _root]));
+    }
+
+    [Fact]
     public void ValidateAgentSurfaces_rejectsMalformedWrongAgentAndModelOverride()
     {
         CopyCommandSurface();
@@ -209,7 +238,6 @@ public sealed class ToolSurfaceFailureTests : IDisposable
         Assert.Equal(0, Program.Main(["validate", "root", "--root", SourceRoot]));
         Assert.Equal(0, Program.Main(["validate", "config", "--root", SourceRoot]));
         Assert.Equal(0, Program.Main(["validate", "commands", "--root", SourceRoot]));
-        Assert.Equal(0, Program.Main(["validate", "reachability", "--root", SourceRoot]));
         Assert.Equal(0, Program.Main(["validate", "learnings", "--root", SourceRoot]));
         Assert.Equal(0, Program.Main(["validate", "installation", "--root", SourceRoot]));
         Assert.Equal(0, Program.Main(["validate", "agent-surfaces", "--root", SourceRoot]));
@@ -217,6 +245,87 @@ public sealed class ToolSurfaceFailureTests : IDisposable
         Assert.Equal(1, Program.Main(["validate", "repair-learning", "--root", SourceRoot]));
         Assert.Equal(2, Program.Main(["validate", "agent-entry", "--root", SourceRoot]));
         Assert.Equal(0, Program.Main(["validate", "agent-entry", "--stage", "speckit.engloop.20-incident", "--root", SourceRoot]));
+    }
+
+    [Theory]
+    [InlineData("complete", 0)]
+    [InlineData("no-review", 1)]
+    [InlineData("stale-review", 1)]
+    [InlineData("intended-gap", 1)]
+    [InlineData("source-changed", 1)]
+    [InlineData("report-changed", 1)]
+    [InlineData("missing-test-evidence", 1)]
+    public void Reachability_requiresCurrentReviewOfEveryUnreachedPath(string scenario, int expected)
+    {
+        string Write(string relative, string text)
+        {
+            var path = Path.Combine(_root, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, text);
+            return path;
+        }
+
+        static string Hash(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).ToLowerInvariant();
+        const string suite = "tests/ModelProgramTests.csproj";
+        const string source = "src/Logic.cs";
+        const string report = ".engloop/out/functional-coverage-test/coverage.json";
+        Write("NORTHSTAR.md", "Test fixture");
+        Write("LEARNINGS.md", "Test fixture");
+        Write(".engloop/config.json", """
+            {
+                "schemaVersion": "2.0", "productId": "fixture",
+                "artifactRoot": ".engloop", "transientOutputRoot": ".engloop/out", "northstarPath": "NORTHSTAR.md",
+                "moduleInventory": [{"id": "logic", "path": "src/Logic.csproj"}],
+                "coverageInputs": {"functionalGenerated": "tests/ModelProgramTests.csproj"}
+            }
+            """);
+        Write("src/Logic.csproj", "<Project/>");
+        var sourceFile = Write(source, "internal class Logic {}");
+        var suiteSource = Write(Path.ChangeExtension(suite, ".cs"), "internal class GeneratedTests {}");
+        var coverage = new JsonObject
+        {
+            ["Logic.dll"] = new JsonObject
+            {
+                [sourceFile] = JsonNode.Parse("""
+                    {"Logic":{"Run":{"Lines":{"1":1,"2":0},"Branches":[{"Line":2,"Offset":0,"EndOffset":1,"Path":0,"Ordinal":0,"Hits":0}]},"Guard":{"Lines":{"3":0},"Branches":[]}},"Logic/<>c":{"Generated":{"Lines":{"4":0},"Branches":[]}}}
+                    """)
+            }
+        };
+        var reportFile = Write(report, coverage.ToJsonString());
+        Write(".engloop/out/cov002-functional.json", JsonSerializer.Serialize(new
+        {
+            schemaVersion = "1.0", coverageScope = "generated-suite-only", verdict = "functional-pass",
+            suite, generatedSourceSha256 = Hash(suiteSource), coverageJson = report, coverageJsonSha256 = Hash(reportFile),
+            productionSourceSha256 = new Dictionary<string, string> { [source] = Hash(sourceFile) },
+        }));
+
+        string[] command = ["validate", "reachability", "--root", _root];
+        Assert.Equal(1, Program.Main(command));
+        using var inventory = JsonDocument.Parse(File.ReadAllText(Path.Combine(_root, ".engloop/out/unreached-paths.json")));
+        var group = Assert.Single(inventory.RootElement.GetProperty("groups").EnumerateArray());
+        Assert.Equal("Logic", group.GetProperty("type").GetString());
+        Assert.Equal(new[] { "member:Generated|line:4", "member:Guard|line:3", "member:Run|branch:2:0:1:0:0", "member:Run|line:2" },
+            group.GetProperty("paths").EnumerateArray().Select(path => path.GetString()));
+        if (scenario != "no-review")
+        {
+            Write(".engloop/coverage/reachability-disposition.json", JsonSerializer.Serialize(new
+            {
+                schemaVersion = "1.0",
+                reviews = new[] { new
+                {
+                    id = group.GetProperty("id").GetString(),
+                    pathSetSha256 = scenario == "stale-review" ? "obsolete" : group.GetProperty("pathSetSha256").GetString(),
+                    disposition = scenario == "intended-gap" ? "intended-gap" : "reviewed-direct-only",
+                    rationale = "Caller-owned fixture branch not exposed by the generated entry point.",
+                    reviewer = "fixture",
+                    testEvidence = scenario == "missing-test-evidence" ? null : new[] { Path.ChangeExtension(suite, ".cs") },
+                    authorityPath = "NORTHSTAR.md",
+                } },
+            }));
+        }
+        if (scenario == "source-changed") File.AppendAllText(sourceFile, "\n// changed");
+        if (scenario == "report-changed") File.AppendAllText(reportFile, " ");
+        Assert.Equal(expected, Program.Main(command));
     }
 
     [Fact]

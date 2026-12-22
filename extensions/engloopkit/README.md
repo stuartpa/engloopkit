@@ -5,12 +5,15 @@ product. Its installed extension ID is **`engloop`**, producing the ordered
 `/speckit.engloop.*` picker surface; the product, bundle, repository, .NET tool, and
 release identity remain **`engloopkit`**.
 
-Requires the **.NET 10 SDK/runtime**. ELK uses `EngLoopKit.slnx` as its
-authoritative solution graph; SEK v0.1.3 is a native .NET 10 external dependency.
+Requires **Spec Kit CLI 0.12.4** and the **.NET 10 SDK/runtime**. Other Spec Kit
+versions are not accepted because their extension installation output does not
+preserve the required Copilot agent and prompt surfaces. ELK uses `EngLoopKit.slnx`
+as its authoritative solution graph; SEK v0.1.3 is a native .NET 10 external
+dependency.
 
 > **Versioning clarification:** “Ordered EngLoop v2” is the *workflow generation /
 > specification name*, not a SemVer major release. The product remains on the **1.x**
-> maturity runway: this package is **v1.19.0**; “v2” remains workflow terminology only,
+> maturity runway: this package is **v1.20.0**; “v2” remains workflow terminology only,
 > not v2.0.
 
 ## Ordered command lanes
@@ -59,7 +62,7 @@ Install the released extension archive through Spec Kit after installing the mat
 root-local `engloopkit` .NET tool manifest:
 
 ```powershell
-specify extension add engloop --from <release-dir>/engloopkit-extension-1.19.0.zip
+specify extension add engloop --from <release-dir>/engloopkit-extension-1.20.0.zip
 ```
 
 The selected root must have exactly one tracked `.engloop/` root, root `NORTHSTAR.md`,

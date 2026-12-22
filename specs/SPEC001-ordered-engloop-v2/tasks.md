@@ -19,7 +19,7 @@ Scope guard for this planning artifact:
 Goal: Fail closed on unsupported custom-agent generation/preservation before expensive implementation work.
 
 - [X] T001 Create `scripts/test-spec-kit-agent-preservation.ps1` to run the disposable preservation canary under ignored `.engloop/out/spec-kit-agent-canary/` with deterministic cleanup/retain-on-fail behavior in `scripts/test-spec-kit-agent-preservation.ps1`
-- [X] T002 Implement canary fixture generation and semantic comparison pipeline using YamlDotNet 18.1.0 in the disposable harness rooted at `.engloop/out/spec-kit-agent-canary/`
+- [X] T002 Implement canary fixture generation and semantic comparison pipeline using YamlDotNet 18.1.2 in the disposable harness rooted at `.engloop/out/spec-kit-agent-canary/` (originally 18.1.0; upgraded for GHSA-r5w3-c3gf-w53h)
 - [X] T003 Implement tracked schema projection loading and pin checks for VS Code Insiders `1.129.0-insider` commit `29d19ddd1af725baf537b6b328843bcdc2d29ba1` in `schemas/vscode-agent-surface.schema.json`
 - [X] T004 Execute the canary against Spec Kit `0.12.4` and pinned VS Code projection, writing mismatch evidence to `.engloop/out/spec-kit-agent-canary/report.json`
 - [X] T005 Enforce hard stop gating in `scripts/test-spec-kit-agent-preservation.ps1` that blocks all tasks touching 13 production command headers when any required semantic field/absence is dropped or rewritten

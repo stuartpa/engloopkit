@@ -5,7 +5,7 @@ extension:
   # the ordered speckit.engloop picker namespace.
   id: "engloop"
   name: "EngLoopKit"
-  version: "1.19.0"
+  version: "1.20.0"
   description: "Ordered evidence-gated delivery, author-side code-review response, operations learning, positive history, handoffs, verified ELK/SEK upgrades, stewardship, publication, and private overlay workflow for Spec Kit."
   author: "stuartpa"
   repository: "https://github.com/stuartpa/engloopkit"
@@ -13,7 +13,7 @@ extension:
   homepage: "https://github.com/stuartpa/engloopkit"
 
 requires:
-  speckit_version: ">=0.12.0"
+  speckit_version: "==0.12.4"
   tools:
     - name: "dotnet"
       version: ">=10.0"

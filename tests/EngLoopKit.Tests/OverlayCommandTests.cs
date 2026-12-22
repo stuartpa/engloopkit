@@ -34,6 +34,7 @@ public sealed class OverlayCommandTests : IDisposable
         _artifactDir = Path.Combine(_work, "artifacts");
         _archive = Path.Combine(_work, "private-overlay.zip");
         Directory.CreateDirectory(_work);
+        Assert.Equal("specify 0.12.4", Run("specify", _work, "--version").StandardOutput.Trim());
     }
 
     [Fact]
@@ -145,6 +146,7 @@ public sealed class OverlayCommandTests : IDisposable
         Run("specify", _source, "init", "--here", "--force", "--integration", "copilot", "--script", "ps", "--ignore-agent-tools");
 
         var agents = Path.Combine(_source, ".github", "agents");
+        Directory.CreateDirectory(agents);
         var trackedAgent = Path.Combine(agents, "existing.agent.md");
         var localAgent = Path.Combine(agents, "local.agent.md");
         File.WriteAllText(trackedAgent, "tracked existing agent\n");

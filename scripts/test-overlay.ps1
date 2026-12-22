@@ -3,12 +3,18 @@ param(
     [string]$Root = (Join-Path $PSScriptRoot '..'),
     [string]$ToolNupkg,
     [string]$ExtensionArchive,
-    [string]$Version = '1.19.0',
+    [string]$Version = '1.20.0',
+    [string]$SpecKitVersion = '0.12.4',
     [switch]$KeepWork
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+$actualSpecKitVersion = (& specify --version 2>&1 | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or $actualSpecKitVersion -ne "specify $SpecKitVersion") {
+    throw "Spec Kit version mismatch. Expected specify $SpecKitVersion; output was: $actualSpecKitVersion"
+}
 
 $repoRoot = (Resolve-Path $Root).Path
 $toolNupkg = (Resolve-Path $ToolNupkg).Path

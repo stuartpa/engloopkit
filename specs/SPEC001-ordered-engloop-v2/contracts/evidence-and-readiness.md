@@ -165,6 +165,15 @@ The implementation and command MUST execute this sequence:
 9. Only then add/adjust unit/property tests for surviving units.
 10. Run whole-product coverage and compute the complete Readiness Inventory.
 
+For review, the machine inventory may group paths by their source-declared type.
+Compiler-generated nested types are grouped with their declaring source type. Every
+unreached member and line/branch signature remains in the group's exact path list, and
+the path-set digest binds that full sorted list to the production-source digest.
+Grouping is a review convenience; it does not omit, merge, or disposition paths
+implicitly. Each `reviewed-direct-only` record also names one or more root-confined
+direct-test source files as evidence; a rationale without a test-evidence path is
+incomplete.
+
 A path with ambiguous reflection, serialization, configuration, recovery, platform, or
 public-contract entry remains unclassified and blocks Stage 08.
 

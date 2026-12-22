@@ -198,7 +198,7 @@ edges; Stage 08 has no edge to 20, 30, or 31.
 | `promptProjection` | exact-set result | 29 prompts select 29 matching agent IDs and contain no tool override. |
 | `verdict` | PASS/FAIL | PASS only when all 29 source/install projections and absence constraints agree. |
 
-The comparison is produced from YamlDotNet 18.1.0 parsing, not line equality or regex
+The comparison is produced from YamlDotNet 18.1.2 parsing, not line equality or regex
 matching. A failed early canary comparison blocks production header authoring and
 routes to the smallest supported Spec Kit capability change; a failed full comparison
 blocks package/release/consumer migration.

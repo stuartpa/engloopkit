@@ -40,7 +40,7 @@ public static class ValidationCommands
         ["speckit.engloop.12-codereview-address"] = ["read", "search", "edit", "execute"],
         ["speckit.engloop.13-codereview-reply-resolve"] = ["read", "execute", "vscode_askQuestions"],
         ["speckit.engloop.20-incident"] = ["read", "search", "edit", "execute"],
-        ["speckit.engloop.21-postmortem"] = ["read", "search", "edit", "execute", "agent", "vscode_askQuestions"],
+        ["speckit.engloop.21-postmortem"] = ["read", "search", "edit", "execute", "agent", "vscode_askQuestions", "ask_user"],
         ["speckit.engloop.22-repair"] = ["read", "search", "edit", "execute"],
         ["speckit.engloop.23-happy-minute"] = ["read", "search", "edit", "execute"],
         ["speckit.engloop.30-token-efficiency-analyze"] = ["read", "search", "edit", "execute", "agent", "copilot_sessionStoreSql"],
@@ -212,10 +212,12 @@ public static class ValidationCommands
             EnsureValidation(packages.TryGetValue(coverageIdentity, out var package), "readiness-evidence-cobertura-package-missing:" + id);
             EnsureValidation(module.TryGetProperty("line", out var line) & (line.ValueKind != JsonValueKind.Number || line.GetDouble() >= 95.0), "readiness-evidence-line-below-threshold:" + id);
             EnsureValidation(module.TryGetProperty("branch", out var branch) & (branch.ValueKind != JsonValueKind.Number || branch.GetDouble() >= 95.0), "readiness-evidence-branch-below-threshold:" + id);
-            var measuredLine = Math.Round(double.Parse(package!.Attribute("line-rate")!.Value, System.Globalization.CultureInfo.InvariantCulture) * 100, 2);
-            var measuredBranch = Math.Round(double.Parse(package.Attribute("branch-rate")!.Value, System.Globalization.CultureInfo.InvariantCulture) * 100, 2);
-            EnsureValidation(Math.Abs(measuredLine - line.GetDouble()) <= 0.001, "readiness-evidence-line-not-measured:" + id);
-            EnsureValidation(Math.Abs(measuredBranch - branch.GetDouble()) <= 0.001, "readiness-evidence-branch-not-measured:" + id);
+            var measuredLine = decimal.Parse(package!.Attribute("line-rate")!.Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture) * 100;
+            var measuredBranch = decimal.Parse(package.Attribute("branch-rate")!.Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture) * 100;
+            EnsureValidation(measuredLine is >= 95 and <= 100, "readiness-evidence-measured-line-outside-threshold:" + id);
+            EnsureValidation(measuredBranch is >= 95 and <= 100, "readiness-evidence-measured-branch-outside-threshold:" + id);
+            EnsureValidation(Math.Abs(Math.Round(measuredLine, 2) - line.GetDecimal()) <= 0.001m, "readiness-evidence-line-not-measured:" + id);
+            EnsureValidation(Math.Abs(Math.Round(measuredBranch, 2) - branch.GetDecimal()) <= 0.001m, "readiness-evidence-branch-not-measured:" + id);
             foreach (var gate in new[] { "functionalPass", "directPass", "architecturePass", "pass" })
             {
                 EnsureValidation(module.TryGetProperty(gate, out var value) & value.ValueKind == JsonValueKind.True, $"readiness-evidence-module-gate-fail:{id}:{gate}");
@@ -871,9 +873,139 @@ public static class ValidationCommands
 
     public static int ValidateReachability(string[] args)
     {
-        Console.WriteLine("REACHABILITY_OK");
-        return 0;
+        try
+        {
+            var rootResult = Evidence.ValidateRootLayout(GetOption(args, "--root"));
+            EnsureValidation(rootResult.Passed, rootResult.Reason);
+            var root = rootResult.RepositoryRoot;
+            string FileAt(string path, string prefix = "") => ResolveOperationsOutput(root, path, prefix, requireExisting: true);
+            using var evidence = JsonDocument.Parse(File.ReadAllText(FileAt(".engloop/out/cov002-functional.json")));
+            var record = evidence.RootElement;
+            EnsureValidation(record.GetProperty("schemaVersion").GetString() == "1.0"
+                && record.GetProperty("verdict").GetString() == "functional-pass"
+                && record.GetProperty("coverageScope").GetString() == "generated-suite-only", "reachability-functional-evidence-invalid");
+            var configuration = Evidence.LoadConfiguration(root);
+            var suite = record.GetProperty("suite").GetString()!;
+            EnsureValidation(configuration.CoverageInputs?.GetValueOrDefault("functionalGenerated") == suite,
+                "reachability-functional-suite-mismatch");
+            var suiteSource = Path.ChangeExtension(suite, ".cs");
+            EnsureValidation(record.GetProperty("generatedSourceSha256").GetString() == OperationsLearningPolicy.Sha256(FileAt(suiteSource)),
+                "reachability-functional-suite-stale");
+            var report = FileAt(record.GetProperty("coverageJson").GetString()!, ".engloop/out/functional-coverage-");
+            EnsureValidation(OperationsLearningPolicy.Sha256(report) == record.GetProperty("coverageJsonSha256").GetString(),
+                "reachability-functional-report-digest-mismatch");
+            var sources = record.GetProperty("productionSourceSha256").EnumerateObject()
+                .ToDictionary(source => source.Name, source => source.Value.GetString(), StringComparer.Ordinal);
+            var modules = configuration.ModuleInventory.ToDictionary(module =>
+            {
+                var project = FileAt(module.Path);
+                var name = XDocument.Load(project).Descendants("AssemblyName").SingleOrDefault()?.Value
+                    ?? Path.GetFileNameWithoutExtension(project);
+                return name + ".dll";
+            }, StringComparer.Ordinal);
+            using var coverage = JsonDocument.Parse(File.ReadAllText(report));
+            var coveredModules = coverage.RootElement.EnumerateObject().ToDictionary(module => module.Name, StringComparer.Ordinal);
+            EnsureValidation(modules.Count > 0 && modules.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(coveredModules.Keys),
+                "reachability-module-set-mismatch");
+
+            var groups = new Dictionary<string, UnreachedGroup>(StringComparer.Ordinal);
+            foreach (var (assembly, module) in modules)
+            {
+                var sourcePrefix = Path.GetDirectoryName(module.Path)!.Replace('\\', '/') + "/";
+                var files = coveredModules[assembly].Value.EnumerateObject().ToArray();
+                EnsureValidation(files.Length > 0, "reachability-module-empty:" + module.Id);
+                foreach (var file in files)
+                {
+                    var source = Path.GetRelativePath(root, file.Name).Replace('\\', '/');
+                    var sourceHash = OperationsLearningPolicy.Sha256(FileAt(source, sourcePrefix));
+                    EnsureValidation(sources.Remove(source, out var recordedHash) && recordedHash == sourceHash,
+                        "reachability-production-source-stale-or-duplicate:" + source);
+                    var pathsByType = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+                    foreach (var type in file.Value.EnumerateObject())
+                    {
+                        var missingPaths = type.Value.EnumerateObject().SelectMany(member =>
+                            member.Value.GetProperty("Lines").EnumerateObject()
+                                .Where(line => line.Value.GetInt64() == 0)
+                                .Select(line => $"member:{member.Name}|line:{line.Name}")
+                                .Concat(member.Value.GetProperty("Branches").EnumerateArray()
+                                    .Where(branch => branch.GetProperty("Hits").GetInt64() == 0)
+                                    .Select(branch => "member:" + member.Name + "|branch:" + string.Join(":", new[] { "Line", "Offset", "EndOffset", "Path", "Ordinal" }
+                                        .Select(field => branch.GetProperty(field).GetInt32().ToString(System.Globalization.CultureInfo.InvariantCulture))))))
+                            .Order(StringComparer.Ordinal).ToArray();
+                        if (missingPaths.Length == 0) continue;
+                        var generatedNestedType = type.Name.IndexOf("/<", StringComparison.Ordinal);
+                        var sourceType = generatedNestedType < 0 ? type.Name : type.Name[..generatedNestedType];
+                        if (!pathsByType.TryGetValue(sourceType, out var paths))
+                        {
+                            paths = [];
+                            pathsByType.Add(sourceType, paths);
+                        }
+                        paths.AddRange(missingPaths);
+                    }
+                    foreach (var (sourceType, paths) in pathsByType)
+                    {
+                        var exactPaths = paths.Order(StringComparer.Ordinal).ToArray();
+                        var id = OperationsLearningPolicy.ComputeArgumentVectorDigest([module.Id, source, sourceType]);
+                        var digest = OperationsLearningPolicy.ComputeArgumentVectorDigest([sourceHash, .. exactPaths]);
+                        EnsureValidation(groups.TryAdd(id, new UnreachedGroup(id, module.Id, source, sourceType, digest, exactPaths)),
+                            "reachability-duplicate-type:" + source + ":" + sourceType);
+                    }
+                }
+            }
+            EnsureValidation(sources.Count == 0, "reachability-evidence-source-set-mismatch");
+
+            var inventory = ResolveOperationsOutput(root, ".engloop/out/unreached-paths.json", ".engloop/out/", requireExisting: false);
+            File.WriteAllText(inventory, JsonSerializer.Serialize(new
+            {
+                schemaVersion = "1.0",
+                groups = groups.Values.OrderBy(group => group.Module, StringComparer.Ordinal)
+                    .ThenBy(group => group.Source, StringComparer.Ordinal).ThenBy(group => group.Type, StringComparer.Ordinal),
+            }, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
+            const string reviewsPath = ".engloop/coverage/reachability-disposition.json";
+            var reviewFile = ResolveOperationsOutput(root, reviewsPath, ".engloop/coverage/", requireExisting: false);
+            EnsureValidation(File.Exists(reviewFile) || groups.Count == 0,
+                $"reachability-disposition-missing: {groups.Count} groups, {groups.Values.Sum(group => group.Paths.Length)} paths; see .engloop/out/unreached-paths.json");
+            if (File.Exists(reviewFile))
+            {
+                using var reviews = JsonDocument.Parse(File.ReadAllText(reviewFile));
+                EnsureValidation(reviews.RootElement.GetProperty("schemaVersion").GetString() == "1.0", "reachability-disposition-schema-invalid");
+                foreach (var review in reviews.RootElement.GetProperty("reviews").EnumerateArray())
+                {
+                    var id = review.GetProperty("id").GetString()!;
+                    EnsureValidation(groups.Remove(id, out var group), "reachability-review-stale-or-duplicate:" + id);
+                    EnsureValidation(review.GetProperty("pathSetSha256").GetString() == group!.PathSetSha256,
+                        "reachability-review-path-set-stale:" + id);
+                    EnsureValidation(review.GetProperty("disposition").GetString() == "reviewed-direct-only",
+                        "reachability-review-requires-resolution:" + id);
+                    EnsureValidation(!string.IsNullOrWhiteSpace(review.GetProperty("rationale").GetString())
+                        && !string.IsNullOrWhiteSpace(review.GetProperty("reviewer").GetString()), "reachability-review-incomplete:" + id);
+                    var testEvidence = review.GetProperty("testEvidence");
+                    EnsureValidation(testEvidence.ValueKind == JsonValueKind.Array && testEvidence.GetArrayLength() > 0,
+                        "reachability-review-test-evidence-missing:" + id);
+                    foreach (var test in testEvidence.EnumerateArray())
+                    {
+                        var testPath = test.GetString();
+                        EnsureValidation(!string.IsNullOrWhiteSpace(testPath), "reachability-review-test-evidence-invalid:" + id);
+                        _ = FileAt(testPath!, "tests/");
+                    }
+                    _ = FileAt(review.GetProperty("authorityPath").GetString()!);
+                }
+            }
+            EnsureValidation(groups.Count == 0,
+                $"reachability-disposition-incomplete: {groups.Count} groups, {groups.Values.Sum(group => group.Paths.Length)} paths; see .engloop/out/unreached-paths.json");
+            Console.WriteLine("REACHABILITY_OK");
+            return 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or System.Xml.XmlException
+            or InvalidOperationException or ArgumentException or KeyNotFoundException or FormatException)
+        {
+            Console.Error.WriteLine(ex.Message);
+            return 1;
+        }
     }
+
+    private sealed record UnreachedGroup(string Id, string Module, string Source, string Type,
+        string PathSetSha256, string[] Paths);
 
     public static int ValidateLearnings(string[] args)
     {

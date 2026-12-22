@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using EngLoopKit.Core;
 using EngLoopKit.Tool;
 using Xunit;
@@ -184,6 +185,217 @@ public sealed class PrivateGuardCoverageTests : IDisposable
     }
 
     [Fact]
+    public void PostmortemIncidentDateSelection_matchesBothDatePlacementsAndRejectsAmbiguousIds()
+    {
+        const string incidentDate = "20260517";
+        Assert.Empty(Invoke<string[]>(typeof(OperationsHookCommands), "IncidentIdsForDate", _root, incidentDate));
+        Assert.Throws<InvalidOperationException>(() =>
+            Invoke<string[]>(typeof(OperationsHookCommands), "IncidentIdsForDate", _root, "2026-05-17"));
+
+        var incidents = Path.Combine(_root, ".engloop", "incidents");
+        Directory.CreateDirectory(incidents);
+        File.WriteAllText(Path.Combine(incidents, "IN002-20260517-opening.md"), "incident");
+        File.WriteAllText(Path.Combine(incidents, "IN001-opening-20260517.md"), "incident");
+        File.WriteAllText(Path.Combine(incidents, "IN003-20260518-opening.md"), "other date");
+        File.WriteAllText(Path.Combine(incidents, "INbad-20260517-opening.md"), "invalid id");
+        Assert.Equal(["IN001", "IN002"],
+            Invoke<string[]>(typeof(OperationsHookCommands), "IncidentIdsForDate", _root, incidentDate));
+
+        File.WriteAllText(Path.Combine(incidents, "IN002-20260517-duplicate.md"), "duplicate incident identity");
+        Assert.Throws<InvalidOperationException>(() =>
+            Invoke<string[]>(typeof(OperationsHookCommands), "IncidentIdsForDate", _root, incidentDate));
+    }
+
+    [Fact]
+    public void ReadBoundDatedPostmortemIntent_rejectsCorruptedBindingsAndValidatesDateFallback()
+    {
+        const string sessionHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        const string incidentDate = "20260517";
+        const string postmortem = ".engloop/postmortems/PM005-example.md";
+        const string prompt = "Complete post mortem for today's incidents.";
+        File.WriteAllText(Path.Combine(_root, ".gitignore"), ".engloop/out/\n");
+        RunGit(_root, "init", "--quiet");
+
+        var incidentDirectory = Path.Combine(_root, ".engloop", "incidents");
+        Directory.CreateDirectory(incidentDirectory);
+        File.WriteAllText(Path.Combine(incidentDirectory, "IN001-20260517-opening.md"), "incident one");
+        File.WriteAllText(Path.Combine(incidentDirectory, "IN002-opening-20260517.md"), "incident two");
+        var gateDirectory = Path.Combine(_root, ".engloop", "out", "operations-learning-gates");
+        var bindingDirectory = Path.Combine(_root, ".engloop", "out", "postmortem-context");
+        Directory.CreateDirectory(gateDirectory);
+        Directory.CreateDirectory(bindingDirectory);
+        var gatePath = Path.Combine(gateDirectory, sessionHash + ".postmortem.json");
+        var bindingPath = Path.Combine(bindingDirectory, sessionHash + ".binding.json");
+        var intentPath = Path.Combine(bindingDirectory, sessionHash + ".operator-intent.json");
+        var gate = new JsonObject
+        {
+            ["SchemaVersion"] = "1.0", ["Mode"] = "postmortem", ["SessionHash"] = sessionHash,
+            ["Head"] = "head", ["ArgumentsHash"] = "arguments", ["AssemblyPath"] = "assembly",
+            ["AssemblySha256"] = "assembly-hash", ["ToolVersion"] = "1.0.0", ["ManifestPath"] = "manifest",
+            ["ManifestSha256"] = "manifest-hash", ["Postmortem"] = postmortem,
+            ["Incidents"] = new JsonArray("IN001", "IN002"),
+        };
+        var binding = new JsonObject
+        {
+            ["SchemaVersion"] = "1.0", ["SessionHash"] = sessionHash, ["Head"] = "head",
+            ["Incidents"] = new JsonArray("IN001", "IN002"), ["Postmortem"] = postmortem,
+            ["Gate"] = gatePath, ["GateSha256"] = "gate-hash", ["ConfirmationSha256"] = "",
+            ["ToolUseId"] = "", ["CorrelationId"] = new string('b', 32), ["Authorization"] = "explicit-operator-intent",
+        };
+        var intent = new JsonObject
+        {
+            ["SchemaVersion"] = "1.0", ["SessionHash"] = sessionHash, ["Head"] = "head",
+            ["HostSha256"] = "host-hash", ["Prompt"] = prompt, ["PromptSha256"] = "prompt-hash",
+            ["Incident"] = "IN001", ["Postmortem"] = postmortem, ["IncidentSha256"] = "incident-hash",
+            ["NorthstarSha256"] = "northstar-hash", ["LearningsSha256"] = "learnings-hash",
+            ["RegistrySha256"] = "registry-hash", ["Incidents"] = new JsonArray("IN001", "IN002"),
+            ["IncidentDate"] = incidentDate,
+        };
+        void WriteRecords(JsonObject? gateRecord = null, JsonObject? bindingRecord = null, JsonObject? intentRecord = null)
+        {
+            File.WriteAllText(gatePath, (gateRecord ?? gate).ToJsonString());
+            File.WriteAllText(bindingPath, (bindingRecord ?? binding).ToJsonString());
+            if (intentRecord is null) File.Delete(intentPath);
+            else File.WriteAllText(intentPath, intentRecord.ToJsonString());
+        }
+        static JsonObject Copy(JsonObject value) => JsonNode.Parse(value.ToJsonString())!.AsObject();
+        (string[] Incidents, string? Postmortem, string? IncidentDate)? Read(string request)
+            => Invoke<(string[] Incidents, string? Postmortem, string? IncidentDate)?>(typeof(OperationsHookCommands),
+                "ReadBoundDatedPostmortemIntent", _root, sessionHash, request);
+        void Reject(Action<JsonObject, JsonObject> mutate)
+        {
+            var changedGate = Copy(gate);
+            var changedBinding = Copy(binding);
+            mutate(changedGate, changedBinding);
+            WriteRecords(changedGate, changedBinding, Copy(intent));
+            Assert.Null(Read(prompt));
+        }
+
+        WriteRecords(Copy(gate), Copy(binding), Copy(intent));
+        File.Delete(gatePath);
+        Assert.Null(Read(prompt));
+        WriteRecords();
+        File.Delete(bindingPath);
+        Assert.Null(Read(prompt));
+        WriteRecords(Copy(gate), Copy(binding), Copy(intent));
+        var valid = Read(prompt);
+        Assert.True(valid.HasValue);
+        Assert.Equal(new[] { "IN001", "IN002" }, valid.Value.Incidents);
+        Assert.Equal(postmortem, valid.Value.Postmortem);
+        Assert.Equal(incidentDate, valid.Value.IncidentDate);
+        Assert.Null(Read("Create a postmortem for IN001."));
+
+        Reject((changedGate, _) => changedGate["SchemaVersion"] = "2.0");
+        Reject((changedGate, _) => changedGate["Mode"] = "incident");
+        Reject((changedGate, _) => changedGate["SessionHash"] = new string('c', 64));
+        Reject((changedGate, _) => changedGate["Postmortem"] = "");
+        Reject((changedGate, _) => changedGate["Incidents"] = new JsonArray());
+        Reject((_, changedBinding) => changedBinding["SessionHash"] = new string('c', 64));
+        Reject((_, changedBinding) => changedBinding["Head"] = "different-head");
+        Reject((_, changedBinding) => changedBinding["Postmortem"] = ".engloop/postmortems/PM999-other.md");
+        Reject((_, changedBinding) => changedBinding["Incidents"] = new JsonArray());
+        Reject((_, changedBinding) => changedBinding["Incidents"] = new JsonArray("IN002", "IN001"));
+        Reject((_, changedBinding) => changedBinding["Authorization"] = "untrusted");
+
+        WriteRecords(Copy(gate), Copy(binding));
+        Assert.Null(Read(prompt));
+        File.WriteAllText(intentPath, "null");
+        Assert.Null(Read(prompt));
+        WriteRecords(Copy(gate), Copy(binding), new JsonObject { ["SessionHash"] = new string('c', 64) });
+        Assert.Null(Read(prompt));
+        WriteRecords(Copy(gate), Copy(binding), new JsonObject { ["SessionHash"] = sessionHash });
+        var fallbackIntent = Copy(intent);
+        fallbackIntent["IncidentDate"] = null;
+        WriteRecords(Copy(gate), Copy(binding), fallbackIntent);
+        var fallback = Read(prompt);
+        Assert.True(fallback.HasValue);
+        Assert.Equal(incidentDate, fallback.Value.IncidentDate);
+
+        WriteRecords(Copy(gate), Copy(binding), new JsonObject { ["SessionHash"] = sessionHash });
+        var confirmationBinding = Copy(binding);
+        confirmationBinding["Authorization"] = "confirmation";
+        WriteRecords(Copy(gate), confirmationBinding, Copy(intent));
+        Assert.Null(Read(prompt));
+        WriteRecords(Copy(gate), confirmationBinding);
+        var confirmation = Read(prompt);
+        Assert.True(confirmation.HasValue);
+        Assert.Equal(incidentDate, confirmation.Value.IncidentDate);
+        var wrongDateIntent = Copy(intent);
+        wrongDateIntent["IncidentDate"] = "20260518";
+        WriteRecords(Copy(gate), Copy(binding), wrongDateIntent);
+        Assert.Null(Read(prompt));
+        var invalidDateIntent = Copy(intent);
+        invalidDateIntent["IncidentDate"] = "invalid";
+        WriteRecords(Copy(gate), Copy(binding), invalidDateIntent);
+        Assert.Throws<InvalidOperationException>(() => _ = Read(prompt));
+
+        Assert.Equal(incidentDate, Invoke<string?>(typeof(OperationsHookCommands), "IncidentDateForSet", _root, new[] { "IN001", "IN002" }));
+        var secondIncident = Path.Combine(incidentDirectory, "IN002-opening-20260517.md");
+        var otherDateIncident = Path.Combine(incidentDirectory, "IN002-20260518-opening.md");
+        File.Move(secondIncident, otherDateIncident);
+        Assert.Null(Invoke<string?>(typeof(OperationsHookCommands), "IncidentDateForSet", _root, new[] { "IN001", "IN002" }));
+        var undatedIncident = Path.Combine(incidentDirectory, "IN002_fixture.md");
+        File.Move(otherDateIncident, undatedIncident);
+        Assert.Null(Invoke<string?>(typeof(OperationsHookCommands), "IncidentDateForSet", _root, new[] { "IN001", "IN002" }));
+    }
+
+    [Fact]
+    public void IncidentEvidenceMatchesHead_requiresTrackedUnmodifiedIncidentFiles()
+    {
+        File.WriteAllText(Path.Combine(_root, ".gitignore"), ".engloop/out/\n");
+        RunGit(_root, "init", "--quiet");
+        var incidents = Path.Combine(_root, ".engloop", "incidents");
+        Directory.CreateDirectory(incidents);
+        var trackedIncident = Path.Combine(incidents, "IN001_fixture.md");
+        File.WriteAllText(trackedIncident, "tracked incident");
+        RunGit(_root, "add", ".");
+        RunGit(_root, "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "commit", "--quiet", "-m", "fixture");
+        var head = OperationsLearningPolicy.GitHead(_root)!;
+
+        Assert.True(Invoke<bool>(typeof(OperationsHookCommands), "IncidentEvidenceMatchesHead", _root, head, new[] { "IN001" }));
+        Assert.False(Invoke<bool>(typeof(OperationsHookCommands), "IncidentEvidenceMatchesHead", _root, new string('0', 40), new[] { "IN001" }));
+
+        File.WriteAllText(Path.Combine(incidents, "IN002_untracked.md"), "untracked incident");
+        Assert.False(Invoke<bool>(typeof(OperationsHookCommands), "IncidentEvidenceMatchesHead", _root, head, new[] { "IN002" }));
+        File.AppendAllText(trackedIncident, " changed");
+        Assert.False(Invoke<bool>(typeof(OperationsHookCommands), "IncidentEvidenceMatchesHead", _root, head, new[] { "IN001" }));
+    }
+
+    [Fact]
+    public void OperationsHook_dispatchRejectsInvalidActionModeAndGuardCombination()
+    {
+        var originalIn = Console.In;
+        var originalOut = Console.Out;
+        var originalError = Console.Error;
+        try
+        {
+            foreach (var args in new[]
+            {
+                new[] { "operations-hook", "start", "unknown" },
+                new[] { "operations-hook", "unknown", "incident" },
+                new[] { "operations-hook", "guard", "incident" },
+            })
+            {
+                using var input = new StringReader(string.Empty);
+                using var output = new StringWriter();
+                using var error = new StringWriter();
+                Console.SetIn(input);
+                Console.SetOut(output);
+                Console.SetError(error);
+                Assert.Equal(0, Program.Main(args));
+                using var response = JsonDocument.Parse(output.ToString());
+                Assert.False(response.RootElement.GetProperty("continue").GetBoolean());
+            }
+        }
+        finally
+        {
+            Console.SetIn(originalIn);
+            Console.SetOut(originalOut);
+            Console.SetError(originalError);
+        }
+    }
+
+    [Fact]
     public void Tool_privateValidationAndHookHelpers_coverDefensiveBranches()
     {
         Assert.Throws<InvalidOperationException>(() => Invoke<object?>(typeof(ValidationCommands), "EnsureValidation", false, "expected"));
@@ -256,8 +468,26 @@ public sealed class PrivateGuardCoverageTests : IDisposable
         catch (TargetInvocationException ex) when (ex.InnerException is not null) { throw ex.InnerException; }
     }
 
+    private static void RunGit(string root, params string[] arguments)
+    {
+        var start = new System.Diagnostics.ProcessStartInfo("git")
+        {
+            WorkingDirectory = root,
+            UseShellExecute = false,
+            RedirectStandardError = true,
+        };
+        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        using var process = System.Diagnostics.Process.Start(start)!;
+        var error = process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        Assert.True(process.ExitCode == 0, error);
+    }
+
     public void Dispose()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, true);
+        if (!Directory.Exists(_root)) return;
+        foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
+            File.SetAttributes(file, FileAttributes.Normal);
+        Directory.Delete(_root, true);
     }
 }

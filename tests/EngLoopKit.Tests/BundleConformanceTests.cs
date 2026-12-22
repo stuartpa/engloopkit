@@ -52,11 +52,11 @@ public sealed class BundleConformanceTests
         using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root, "catalog.json")));
 
         Assert.Contains("id: \"engloop\"", extension);
-        Assert.Contains("version: \"1.19.0\"", extension);
+        Assert.Contains("version: \"1.20.0\"", extension);
         Assert.Contains("id: \"engloopkit\"", bundle);
-        Assert.Contains("version: \"1.19.0\"", bundle);
+        Assert.Contains("version: \"1.20.0\"", bundle);
         Assert.Equal("engloop", catalog.RootElement.GetProperty("extensions")[0].GetProperty("id").GetString());
-        Assert.Equal("1.19.0", catalog.RootElement.GetProperty("extensions")[0].GetProperty("version").GetString());
+        Assert.Equal("1.20.0", catalog.RootElement.GetProperty("extensions")[0].GetProperty("version").GetString());
         Assert.Equal(29, catalog.RootElement.GetProperty("extensions")[0].GetProperty("provides").GetProperty("commands").GetInt32());
 
         var changelog = File.ReadAllText(Path.Combine(Root, "CHANGELOG.md"));
@@ -256,6 +256,12 @@ public sealed class BundleConformanceTests
         Assert.Contains("disable-model-invocation: false", postmortem, StringComparison.Ordinal);
         var postmortemAgent = File.ReadAllText(Path.Combine(Root, ".github", "agents", "speckit.engloop.21-postmortem.agent.md"));
         Assert.Contains("disable-model-invocation: false", postmortemAgent, StringComparison.Ordinal);
+        foreach (var surface in new[] { postmortem, postmortemAgent })
+        {
+            Assert.Contains("ask_user", surface, StringComparison.Ordinal);
+            Assert.Contains("one string field titled `Confirm postmortem`", surface, StringComparison.Ordinal);
+            Assert.Contains("`enum` contains the same three options in the same order", surface, StringComparison.Ordinal);
+        }
         Assert.Contains("vscode_askQuestions", postmortem, StringComparison.Ordinal);
         Assert.Contains("SubagentStart:", postmortem, StringComparison.Ordinal);
         Assert.Contains("SubagentStop:", postmortem, StringComparison.Ordinal);

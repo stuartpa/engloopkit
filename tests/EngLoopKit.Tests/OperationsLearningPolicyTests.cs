@@ -242,6 +242,8 @@ public sealed class OperationsLearningPolicyTests : IDisposable
     }
 
     [Theory]
+    [InlineData("schemaVersion", "2.0")]
+    [InlineData("artifactType", "untrusted")]
     [InlineData("verdict", "FAIL")]
     [InlineData("verdict", "INCOMPLETE")]
     [InlineData("completeness", "INCOMPLETE")]
@@ -279,6 +281,41 @@ public sealed class OperationsLearningPolicyTests : IDisposable
     [InlineData("traversal-build")]
     [InlineData("empty-artifacts")]
     [InlineData("oversize-graph")]
+    [InlineData("counter-zero")]
+    [InlineData("counter-fractional")]
+    [InlineData("counter-over-limit")]
+    [InlineData("duration-zero")]
+    [InlineData("replay-transition-mismatch")]
+    [InlineData("replay-failed")]
+    [InlineData("report-error")]
+    [InlineData("absolute-project-root")]
+    [InlineData("project-root-traversal")]
+    [InlineData("missing-positive-covered")]
+    [InlineData("missing-negative-covered")]
+    [InlineData("replay-not-pass")]
+    [InlineData("replay-negative-count")]
+    [InlineData("replay-reported-failure")]
+    [InlineData("counter-negative")]
+    [InlineData("counter-transitions-over-limit")]
+    [InlineData("counter-negatives-fractional")]
+    [InlineData("elapsed-duration-over-limit")]
+    [InlineData("report-duration-over-limit")]
+    [InlineData("report-duration-negative")]
+    [InlineData("missing-build-artifact")]
+    [InlineData("build-digest-mismatch")]
+    [InlineData("proof-contract-unattested")]
+    [InlineData("expected-machine-empty")]
+    [InlineData("fingerprint-invalid")]
+    [InlineData("attestation-schema")]
+    [InlineData("attestation-empty-sources")]
+    [InlineData("attestation-runtime-stale")]
+    [InlineData("attestation-sdk-stale")]
+    [InlineData("attestation-source-invalid")]
+    [InlineData("tool-source-path")]
+    [InlineData("missing-graph-artifact")]
+    [InlineData("empty-graph")]
+    [InlineData("build-path-mismatch")]
+    [InlineData("replay-not-object")]
     public void RepairProofReport_validatesFullFingerprintAndObligations(string mutation)
     {
         var expectation = WriteProofReportFixture();
@@ -301,12 +338,182 @@ public sealed class OperationsLearningPolicyTests : IDisposable
             case "traversal-build": report["artifactDigests"]!["build:../outside.dll"] = new string('b', 64); break;
             case "empty-artifacts": report["artifactDigests"] = new JsonObject(); break;
             case "oversize-graph": using (var graph = File.OpenWrite(Full(".engloop/out/main.seexpl"))) graph.SetLength(26214401); break;
+            case "counter-zero": report["budgetCounters"]!["states"] = 0; break;
+            case "counter-fractional": report["budgetCounters"]!["transitions"] = 1.5; break;
+            case "counter-over-limit": report["budgetCounters"]!["candidateEvaluations"] = 250001; break;
+            case "duration-zero": report["durationMilliseconds"] = 0; break;
+            case "replay-transition-mismatch": report["replayResults"]!["transitionsReplayed"] = 2; break;
+            case "replay-failed": report["replayResults"]!["failed"] = 1; break;
+            case "report-error": report["error"] = "proof failed"; break;
+            case "absolute-project-root": expectation["projectRoot"] = _root; break;
+            case "project-root-traversal": expectation["projectRoot"] = "../outside"; break;
+            case "missing-positive-covered": report["coveredPositiveIds"] = new JsonArray(); break;
+            case "missing-negative-covered": report["coveredRejectionIds"] = new JsonArray(); break;
+            case "replay-not-pass": report["replayResults"]!["passed"] = false; break;
+            case "replay-negative-count": report["replayResults"]!["negativeReplayed"] = 0; break;
+            case "replay-reported-failure": report["replayResults"]!["failures"] = new JsonArray("unexpected"); break;
+            case "counter-negative": report["budgetCounters"]!["states"] = -1; break;
+            case "counter-transitions-over-limit": report["budgetCounters"]!["transitions"] = 20001; break;
+            case "counter-negatives-fractional": report["budgetCounters"]!["negatives"] = 1.25; break;
+            case "elapsed-duration-over-limit": report["budgetCounters"]!["elapsedMilliseconds"] = 120001; break;
+            case "report-duration-over-limit": report["durationMilliseconds"] = 300001; break;
+            case "report-duration-negative": report["durationMilliseconds"] = -1; break;
+            case "missing-build-artifact": report["artifactDigests"]!.AsObject().Remove("build:model/Model.cs"); break;
+            case "build-digest-mismatch": report["artifactDigests"]!["build:model/Model.cs"] = new string('b', 64); break;
+            case "proof-contract-unattested": expectation["proofPath"] = ".engloop/out/unattested-proof.json"; File.WriteAllText(Full(".engloop/out/unattested-proof.json"), File.ReadAllText(Full("model/proof.json"))); break;
+            case "expected-machine-empty": expectation["expectedMachine"] = ""; break;
+            case "fingerprint-invalid": expectation["inputFingerprint"] = "invalid"; break;
+            case "attestation-schema":
+                var invalidSchema = JsonNode.Parse(File.ReadAllText(Full(".engloop/out/build-attestation.json")))!;
+                invalidSchema["schemaVersion"] = "2.0";
+                File.WriteAllText(Full(".engloop/out/build-attestation.json"), invalidSchema.ToJsonString());
+                break;
+            case "attestation-empty-sources":
+                var emptySources = JsonNode.Parse(File.ReadAllText(Full(".engloop/out/build-attestation.json")))!;
+                emptySources["sources"] = new JsonObject();
+                File.WriteAllText(Full(".engloop/out/build-attestation.json"), emptySources.ToJsonString());
+                break;
+            case "attestation-runtime-stale":
+                var staleRuntime = JsonNode.Parse(File.ReadAllText(Full(".engloop/out/build-attestation.json")))!;
+                staleRuntime["sources"]!["runtime"] = "untrusted runtime";
+                File.WriteAllText(Full(".engloop/out/build-attestation.json"), staleRuntime.ToJsonString());
+                break;
+            case "attestation-sdk-stale":
+                var staleSdk = JsonNode.Parse(File.ReadAllText(Full(".engloop/out/build-attestation.json")))!;
+                staleSdk["sources"]!["sdk"] = "0.0.0";
+                File.WriteAllText(Full(".engloop/out/build-attestation.json"), staleSdk.ToJsonString());
+                break;
+            case "attestation-source-invalid":
+                var invalidSourceHash = JsonNode.Parse(File.ReadAllText(Full(".engloop/out/build-attestation.json")))!;
+                invalidSourceHash["sources"]!["model/proof.json"] = "invalid";
+                File.WriteAllText(Full(".engloop/out/build-attestation.json"), invalidSourceHash.ToJsonString());
+                break;
+            case "tool-source-path":
+                var invalidToolPath = JsonNode.Parse(File.ReadAllText(Full(".engloop/out/build-attestation.json")))!;
+                var toolHash = invalidToolPath["sources"]!["tool/" + Path.GetFileName(expectation["toolAssemblyPath"]!.GetValue<string>())]!.GetValue<string>();
+                invalidToolPath["sources"]!.AsObject().Remove("tool/" + Path.GetFileName(expectation["toolAssemblyPath"]!.GetValue<string>()));
+                invalidToolPath["sources"]!["tool/../sek.dll"] = toolHash;
+                File.WriteAllText(Full(".engloop/out/build-attestation.json"), invalidToolPath.ToJsonString());
+                break;
+            case "missing-graph-artifact": report["artifactDigests"]!.AsObject().Remove(Full(".engloop/out/main.seexpl")); break;
+            case "empty-graph":
+                File.WriteAllBytes(Full(".engloop/out/main.seexpl"), []);
+                report["artifactDigests"]![Full(".engloop/out/main.seexpl")] = Sha(Full(".engloop/out/main.seexpl"));
+                break;
+            case "build-path-mismatch":
+                File.WriteAllText(Full("model/Other.cs"), File.ReadAllText(Full("model/Model.cs")));
+                report["artifactDigests"]!.AsObject().Remove("build:model/Model.cs");
+                report["artifactDigests"]!["build:model/Other.cs"] = Sha(Full("model/Other.cs"));
+                break;
+            case "replay-not-object": report["replayResults"] = new JsonArray(); break;
         }
         File.WriteAllText(Full(".engloop/out/proof.json"), report.ToJsonString());
         if (mutation == "none")
             Assert.NotEmpty(OperationsLearningPolicy.ValidateRepairProofReport(_root, JsonSerializer.SerializeToElement(expectation)));
         else
             Assert.ThrowsAny<Exception>(() => OperationsLearningPolicy.ValidateRepairProofReport(_root, JsonSerializer.SerializeToElement(expectation)));
+    }
+
+    [Theory]
+    [InlineData("descriptor-schema", "repair-proof-contract-schemaVersion")]
+    [InlineData("descriptor-type", "repair-proof-contract-artifactType")]
+    [InlineData("descriptor-postmortem", "repair-proof-contract-postmortemSha256")]
+    [InlineData("descriptor-rpi", "repair-proof-contract-rpiId")]
+    [InlineData("descriptor-gate", "repair-proof-contract-executableGateDigest")]
+    [InlineData("route", "repair-proof-contract-routeSha256")]
+    [InlineData("rules", "repair-proof-contract-rules")]
+    [InlineData("input", "repair-proof-input-hash:phase.ps1")]
+    [InlineData("tool-version", "repair-proof-tool-manifest-version")]
+    [InlineData("tools-empty", "repair-proof-tool-identities-empty")]
+    [InlineData("tool-command-empty", "repair-proof-tool-command")]
+    [InlineData("tool-command-duplicate", "repair-proof-tool-command")]
+    [InlineData("tools-not-array", "repair-proof-tool-identities-empty")]
+    [InlineData("tool-version-invalid", "repair-proof-tool-numeric-version")]
+    [InlineData("tool-version-numeric-overflow", "repair-proof-tool-numeric-version")]
+    [InlineData("tool-manifest-path", "repair-proof-tool-native-manifest")]
+    [InlineData("tool-manifest-hash", "repair-proof-tool-manifest-hash")]
+    [InlineData("tool-package-hash", "repair-proof-tool-package-hash")]
+    [InlineData("tool-assembly-relative", "repair-proof-tool-assembly-absolute")]
+    [InlineData("tool-assembly-outside-cache", "repair-proof-tool-native-assembly-location")]
+    [InlineData("tool-assembly-hash", "repair-proof-tool-assembly-identity")]
+    [InlineData("report", "repair-proof-report-not-declared-output")]
+    [InlineData("output-traversal", "repair-proof-phase-output-path")]
+    [InlineData("phases-empty", "repair-proof-phases-empty")]
+    [InlineData("phase-id-invalid", "repair-proof-phase-id")]
+    [InlineData("phase-id-duplicate", "repair-proof-phase-id")]
+    [InlineData("phase-vector-empty", "repair-proof-phase-vector")]
+    [InlineData("phase-vector-empty-argument", "repair-proof-phase-vector")]
+    [InlineData("phase-output-governance", "repair-proof-phase-output-governance")]
+    [InlineData("phase-output-duplicate", "repair-proof-phase-output-duplicate")]
+    [InlineData("phase-output-absolute", "repair-proof-phase-output-path")]
+    [InlineData("machine-empty", "repair-proof-machine-empty")]
+    [InlineData("fingerprint-invalid", "repair-proof-fingerprint-invalid")]
+    [InlineData("phase-no-reports", "repair-proof-reports-empty")]
+    [InlineData("report-non-sek-executable", "repair-proof-report-phase-not-native-sek")]
+    [InlineData("report-tool-identity", "repair-proof-report-tool-identity")]
+    [InlineData("input-output-overlap", "repair-proof-input-output-overlap")]
+    [InlineData("phases-not-array", "repair-proof-phases-empty")]
+    public void RepairProofContract_rejectsUntrustedOrStaleBindings(string mutation, string expected)
+    {
+        var pmPath = WritePostmortem(PyramidMode.NoChange, sekRelevant: true);
+        var pm = OperationsLearningPolicy.ValidatePostmortem(_root, pmPath, ["IN005"]).Contract!;
+        WriteRoute(pm);
+        var descriptorPath = WriteNativeProofContract(pm, WriteProofReportFixture());
+        var descriptor = JsonNode.Parse(File.ReadAllText(Full(descriptorPath)))!;
+        switch (mutation)
+        {
+            case "descriptor-schema": descriptor["schemaVersion"] = "2.0"; break;
+            case "descriptor-type": descriptor["artifactType"] = "untrusted"; break;
+            case "descriptor-postmortem": descriptor["postmortemSha256"] = new string('0', 64); break;
+            case "descriptor-rpi": descriptor["rpiId"] = "RPI999"; break;
+            case "descriptor-gate": descriptor["executableGateDigest"] = new string('0', 64); break;
+            case "route": descriptor["routeSha256"] = new string('0', 64); break;
+            case "rules": descriptor["ruleIds"] = new JsonArray("RULE:other"); break;
+            case "input": File.AppendAllText(Full("phase.ps1"), "changed"); break;
+            case "tool-version": descriptor["toolIdentities"]![0]!["version"] = "0.1.4"; break;
+            case "tools-empty": descriptor["toolIdentities"] = new JsonArray(); break;
+            case "tool-command-empty": descriptor["toolIdentities"]![0]!["command"] = ""; break;
+            case "tool-command-duplicate": descriptor["toolIdentities"]!.AsArray().Add(descriptor["toolIdentities"]![0]!.DeepClone()); break;
+            case "tools-not-array": descriptor["toolIdentities"] = "sek"; break;
+            case "tool-version-invalid": descriptor["toolIdentities"]![0]!["version"] = "not-a-version"; break;
+            case "tool-version-numeric-overflow": descriptor["toolIdentities"]![0]!["version"] = "99999.0.0"; break;
+            case "tool-manifest-path": descriptor["toolIdentities"]![0]!["manifestPath"] = "model/proof.json"; break;
+            case "tool-manifest-hash": descriptor["toolIdentities"]![0]!["manifestSha256"] = new string('0', 64); break;
+            case "tool-package-hash": descriptor["toolIdentities"]![0]!["packageSha256"] = new string('0', 64); break;
+            case "tool-assembly-relative": descriptor["toolIdentities"]![0]!["assemblyPath"] = "sek.dll"; break;
+            case "tool-assembly-outside-cache": descriptor["toolIdentities"]![0]!["assemblyPath"] = Full("model/proof.json"); break;
+            case "tool-assembly-hash": descriptor["toolIdentities"]![0]!["assemblySha256"] = new string('0', 64); break;
+            case "report": descriptor["phases"]![1]!["reportPaths"]![0]!["path"] = ".engloop/out/other.json"; break;
+            case "output-traversal": descriptor["phases"]![0]!["outputPaths"]![0] = ".engloop/out/../escape"; break;
+            case "phases-empty": descriptor["phases"] = new JsonArray(); break;
+            case "phase-id-invalid": descriptor["phases"]![0]!["id"] = "invalid id"; break;
+            case "phase-id-duplicate": descriptor["phases"]![1]!["id"] = "prepare"; break;
+            case "phase-vector-empty": descriptor["phases"]![0]!["executable"] = new JsonArray(); break;
+            case "phase-vector-empty-argument": descriptor["phases"]![0]!["executable"] = new JsonArray("pwsh", "", "phase.ps1"); break;
+            case "phase-output-governance": descriptor["phases"]![0]!["outputPaths"]![0] = "outside.txt"; break;
+            case "phase-output-duplicate": descriptor["phases"]![1]!["outputPaths"] = new JsonArray(".engloop/out/phase.txt"); break;
+            case "phase-output-absolute": descriptor["phases"]![0]!["outputPaths"]![0] = "/tmp/.specexplorerkit/out/escape.txt"; break;
+            case "machine-empty": descriptor["phases"]![1]!["reportPaths"]![0]!["expectedMachine"] = ""; break;
+            case "fingerprint-invalid": descriptor["phases"]![1]!["reportPaths"]![0]!["inputFingerprint"] = "invalid"; break;
+            case "phase-no-reports":
+                descriptor["phases"]![0]!["reportPaths"] = new JsonArray();
+                descriptor["phases"]![1]!["reportPaths"] = new JsonArray();
+                break;
+            case "report-non-sek-executable":
+                descriptor["phases"]![1]!["executable"] = new JsonArray("pwsh", "-File", "phase.ps1", "arg", "extra");
+                break;
+            case "report-tool-identity": descriptor["phases"]![1]!["reportPaths"]![0]!["toolAssemblyPath"] = "other.dll"; break;
+            case "input-output-overlap":
+                File.WriteAllText(Full(".engloop/out/phase.txt"), "already-created output");
+                descriptor["declaredInputs"]![".engloop/out/phase.txt"] = Sha(Full(".engloop/out/phase.txt"));
+                break;
+            case "phases-not-array": descriptor["phases"] = "prepare"; break;
+        }
+        File.WriteAllText(Full(descriptorPath), descriptor.ToJsonString());
+
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            OperationsLearningPolicy.ValidateRepairProofContract(_root, descriptorPath, pm, pm.Repairs["RPI001"], Sha(Full(RoutePath))));
+        Assert.Contains(expected, error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -577,7 +784,12 @@ public sealed class OperationsLearningPolicyTests : IDisposable
         var pmPath = WritePostmortem(PyramidMode.NoChange);
         var pm = OperationsLearningPolicy.ValidatePostmortem(_root, pmPath, ["IN005"]).Contract!;
         WriteRoute(pm);
+        Assert.Equal(1, ValidationCommands.ExecuteRepairGate([]));
+        Assert.Equal(1, ValidationCommands.ExecuteRepairGate(["run"]));
+        Assert.Equal(1, ValidationCommands.ExecuteRepairGate(["execute"]));
         Assert.Equal(1, ValidationCommands.ExecuteRepairGate(["execute", "--root", _root, "--postmortem", pmPath, "--rpi", "RPI001", "--rules", "RULE:reliability", "--route", RoutePath, "--receipt", ReceiptPath, "--timeout-seconds", "bad"]));
+        foreach (var timeout in new[] { "0", "3601" })
+            Assert.Equal(1, ValidationCommands.ExecuteRepairGate(["execute", "--root", _root, "--postmortem", pmPath, "--rpi", "RPI001", "--rules", "RULE:reliability", "--route", RoutePath, "--receipt", ReceiptPath, "--timeout-seconds", timeout]));
         foreach (var limit in new[] { "bad", "0", "-1" })
         {
             Assert.Equal(1, ValidationCommands.ExecuteRepairGate(["execute", "--root", _root, "--postmortem", pmPath, "--rpi", "RPI001", "--rules", "RULE:reliability", "--route", RoutePath, "--receipt", ReceiptPath, "--log-limit-bytes", limit]));
@@ -588,6 +800,11 @@ public sealed class OperationsLearningPolicyTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(Full(ReceiptPath))!);
         File.WriteAllText(Full(ReceiptPath), "existing");
         Assert.Equal(1, ValidationCommands.ExecuteRepairGate(["execute", "--root", _root, "--postmortem", pmPath, "--rpi", "RPI001", "--rules", "RULE:reliability", "--route", RoutePath, "--receipt", ReceiptPath]));
+        File.Delete(Full(ReceiptPath));
+        var stdout = ".engloop/out/repair-gates/PM005-RPI001.stdout.log";
+        File.WriteAllText(Full(stdout), "existing output");
+        Assert.Equal(1, ValidationCommands.ExecuteRepairGate(["execute", "--root", _root, "--postmortem", pmPath, "--rpi", "RPI001", "--rules", "RULE:reliability", "--route", RoutePath, "--receipt", ReceiptPath]));
+        File.Delete(Full(stdout));
         File.Delete(Full(ReceiptPath));
 
         File.WriteAllText(Full("gate.ps1"), "[Threading.Thread]::Sleep(5000); exit 0\n");
@@ -862,9 +1079,24 @@ public sealed class OperationsLearningPolicyTests : IDisposable
         RejectRoute(route => route["executableGate"] = new JsonArray("dotnet", "--version"), "acceptance-executable-gate-mismatch");
         RejectRoute(route => route["ruleIds"] = new JsonArray("RULE:wrong"), "acceptance-rule-ids-mismatch");
 
+        RejectReceipt(receipt => receipt["schemaVersion"] = "2.0", "schemaVersion");
+        RejectReceipt(receipt => receipt["artifactType"] = "wrong", "artifactType");
         RejectReceipt(receipt => receipt["verdict"] = "FAIL", "verdict");
+        RejectReceipt(receipt => receipt["postmortemPath"] = ".engloop/postmortems/PM999-other.md", "postmortemPath");
+        RejectReceipt(receipt => receipt["postmortemSha256"] = new string('0', 64), "postmortemSha256");
+        RejectReceipt(receipt => receipt["rpiId"] = "RPI999", "rpiId");
+        RejectReceipt(receipt => receipt["pyramidDigest"] = new string('0', 64), "pyramidDigest");
+        RejectReceipt(receipt => receipt["routePath"] = ".engloop/repairs/other.json", "routePath");
+        RejectReceipt(receipt => receipt["routeSha256"] = new string('0', 64), "routeSha256");
+        RejectReceipt(receipt => receipt["executableGateDigest"] = new string('0', 64), "executableGateDigest");
+        RejectReceipt(receipt => receipt["sekApplicability"] = "UNKNOWN", "sekApplicability");
+        RejectReceipt(receipt => receipt["sekScenarioId"] = "SEK999", "sekScenarioId");
         RejectReceipt(receipt => receipt["exitCode"] = 7, "gate-receipt-exit-not-zero");
+        RejectReceipt(receipt => receipt.Remove("exitCode"), "gate-receipt-exit-not-zero");
+        RejectReceipt(receipt => receipt["exitCode"] = "0", "gate-receipt-exit-not-zero");
         RejectReceipt(receipt => receipt["completed"] = false, "gate-receipt-not-completed");
+        RejectReceipt(receipt => receipt.Remove("completed"), "gate-receipt-not-completed");
+        RejectReceipt(receipt => receipt["completed"] = "true", "gate-receipt-not-completed");
         RejectReceipt(receipt => receipt["preGateStatusDigest"] = new string('0', 64), "gate-receipt-worktree-mutated");
         RejectReceipt(receipt => receipt["preGateHead"] = new string('0', 40), "gate-receipt-head-mutated");
         RejectReceipt(receipt => receipt["preGateIndexDigest"] = new string('0', 64), "gate-receipt-index-mutated");

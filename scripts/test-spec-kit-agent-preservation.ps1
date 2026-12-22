@@ -151,7 +151,7 @@ try {
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 </Project>
 '@ | Set-Content (Join-Path $harnessRoot 'Canary.csproj') -Encoding utf8NoBOM

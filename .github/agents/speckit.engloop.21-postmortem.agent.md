@@ -12,6 +12,7 @@ tools:
 - execute
 - agent
 - vscode_askQuestions
+- ask_user
 agents:
 - Explore
 hooks:
@@ -132,6 +133,8 @@ Ordinary unambiguous affirmative directives authorize routing without another qu
 The recognizer accepts `postmortem`, `post mortem`, and `post-mortem`, polite prefixes,
 start/create/write/continue/complete requests, and `and` or `then` implement/complete/execute
 all repair items. An exact incident ID binds directly; an optional PM path remains exact.
+`Analyze incident INnnn` and `analyse stabilized incident INnnn` also bind the exact
+incident for analysis.
 `PM and RPIs` is also an affirmative completion request. `The last incident` selects
 the highest recorded `INnnn` identity, never file modification time; duplicate identity
 or invalid incident evidence still requires resolution. A leading `Ive moved you to
@@ -226,10 +229,14 @@ or a protected-tool decision activates collection, and no route is bound:
   analysis.
 4. Propose the next registry-backed `PM<NNN>-<brief-kebab-description>.md` path without
   reserving or creating it. Only for unresolved incident/path choice, ask one concise question with
-  `vscode_askQuestions`: header `Confirm postmortem`; question
+  `vscode_askQuestions` when available: header `Confirm postmortem`; question
   `Use incidents <INxxx,...> and create <path>?`; `multiSelect: false`;
   `allowFreeformInput: false`; and exactly the ordered options `Confirm`,
   `Choose different incident/path`, and `Cancel`.
+  On Copilot SDK/CLI hosts where `vscode_askQuestions` is unavailable, use `ask_user`
+  with that exact question as `message` and one string field titled `Confirm postmortem`
+  whose `enum` contains the same three options in the same order. Do not treat an
+  unavailable host-specific tool as an operator decline.
 5. `PostToolUse` validates the exact question schema, selected option, session, and
   `tool_use_id`. Confirm records the receipt and invokes the trusted binder internally;
   success emits `POSTMORTEM_ROUTE_BOUND` and `OPERATIONS_LEARNING_SCOPE_ACTIVE`.

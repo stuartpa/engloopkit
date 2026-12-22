@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [string]$Root = (Join-Path $PSScriptRoot '..'),
-    [string]$Version = '1.19.0',
+    [string]$Version = '1.20.0',
+    [string]$SpecKitVersion = '0.12.4',
     [string]$OutputPath = '',
     [switch]$SkipDisposableFixture
 )
@@ -178,6 +179,7 @@ $steps = New-Object System.Collections.Generic.List[object]
 $report = [ordered]@{
     capturedAtUtc = (Get-Date).ToUniversalTime().ToString('o')
     version = $Version
+    specKitVersion = $SpecKitVersion
     sourceRoot = $repoRoot
     validation = [ordered]@{
         mode = 'deterministic-source-archive-disposable-install'
@@ -208,6 +210,11 @@ $report = [ordered]@{
 }
 
 try {
+    $actualSpecKitVersion = (& specify --version 2>&1 | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $actualSpecKitVersion -ne "specify $SpecKitVersion") {
+        throw "Spec Kit version mismatch. Expected specify $SpecKitVersion; output was: $actualSpecKitVersion"
+    }
+
     Invoke-Checked 'dotnet' @('run', '--project', 'src/EngLoopKit.Tool/EngLoopKit.Tool.csproj', '--', 'validate', 'commands', '--root', $repoRoot) $repoRoot
     $steps.Add(@{ step = 'validate-commands'; result = 'PASS' }) | Out-Null
 
@@ -391,7 +398,7 @@ try {
                     }
                 }
                 if ($mode -eq 'postmortem') {
-                    foreach ($marker in @('disable-model-invocation: false', 'vscode_askQuestions', 'SubagentStart:', 'SubagentStop:', 'PostToolUse:', 'operations-hook post-tool postmortem', 'operations-hook guard postmortem', 'OPERATIONS_POSTMORTEM_CONTEXT_COLLECTION_ACTIVE', 'postmortem-route bind', '--confirmation-receipt', 'Confirm postmortem', 'allowFreeformInput: false', 'Never ask the operator to type', 'OPERATIONS_LEARNING_CONTEXT_REQUIRED', 'postmortem-context-required', 'no scope', 'completion was accepted', 'unrelated command-style options', 'fill the missing value', 'Plain follow-up text cannot clear')) {
+                    foreach ($marker in @('disable-model-invocation: false', 'vscode_askQuestions', 'ask_user', 'SubagentStart:', 'SubagentStop:', 'PostToolUse:', 'operations-hook post-tool postmortem', 'operations-hook guard postmortem', 'OPERATIONS_POSTMORTEM_CONTEXT_COLLECTION_ACTIVE', 'postmortem-route bind', '--confirmation-receipt', 'Confirm postmortem', 'allowFreeformInput: false', 'Never ask the operator to type', 'OPERATIONS_LEARNING_CONTEXT_REQUIRED', 'postmortem-context-required', 'no scope', 'completion was accepted', 'unrelated command-style options', 'fill the missing value', 'Plain follow-up text cannot clear')) {
                         if ($installedBody -notmatch [regex]::Escape($marker)) {
                             $mismatches.Add(@{ issue = 'installed-postmortem-recovery-marker-missing'; id = $id; marker = $marker }) | Out-Null
                         }
