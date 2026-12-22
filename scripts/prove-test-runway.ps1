@@ -58,7 +58,7 @@ try {
     $baseline = Invoke-TestCommand
     $observations += [pscustomobject]@{ phase = 'baseline-pass'; exitCode = $baseline.exitCode; boundaryObserved = $baseline.output.Contains($boundaryTest, [StringComparison]::Ordinal); controlledFailureObserved = $false }
     if ($baseline.exitCode -ne 0 -or -not $baseline.output.Contains($boundaryTest, [StringComparison]::Ordinal)) {
-        throw 'Runway baseline did not build/discover/pass the selected real-boundary test.'
+        throw "Runway baseline did not build/discover/pass the selected real-boundary test.`n$($baseline.output)"
     }
 
     @'
@@ -80,14 +80,14 @@ public sealed partial class RunwayBoundaryTests
     $expectedFailure = 'EngLoopKit.Tests.RunwayBoundaryTests.ControlledFailure'
     $observations += [pscustomobject]@{ phase = 'controlled-failure'; exitCode = $intentional.exitCode; boundaryObserved = $intentional.output.Contains($boundaryTest, [StringComparison]::Ordinal); controlledFailureObserved = $intentional.output.Contains($expectedFailure, [StringComparison]::Ordinal) }
     if ($intentional.exitCode -eq 0 -or -not $intentional.output.Contains($expectedFailure, [StringComparison]::Ordinal)) {
-        throw 'Runway intentional-failure proof did not produce the selected controlled failure.'
+        throw "Runway intentional-failure proof did not produce the selected controlled failure.`n$($intentional.output)"
     }
 
     Remove-ControlledFailure
     $restored = Invoke-TestCommand
     $observations += [pscustomobject]@{ phase = 'restored-pass'; exitCode = $restored.exitCode; boundaryObserved = $restored.output.Contains($boundaryTest, [StringComparison]::Ordinal); controlledFailureObserved = $false }
     if ($restored.exitCode -ne 0 -or -not $restored.output.Contains($boundaryTest, [StringComparison]::Ordinal)) {
-        throw 'Runway restoration did not rediscover and pass the selected real-boundary test.'
+        throw "Runway restoration did not rediscover and pass the selected real-boundary test.`n$($restored.output)"
     }
 }
 finally {
