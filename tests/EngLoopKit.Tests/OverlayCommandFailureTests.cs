@@ -63,6 +63,29 @@ public sealed class OverlayCommandFailureTests : IDisposable
     }
 
     [Fact]
+    public void Install_rejectsSharedHooksAndUnknownChainBackupsBeforeWriting()
+    {
+        var args = InstallArgs("overlay", "valid-id");
+        var path = Path.Combine(_root, ".git", "hooks", "pre-push.elk-prior");
+        File.WriteAllText(path, "not owned");
+        Assert.Equal(1, OverlayCommands.Execute(args));
+        Assert.Equal("overlay-hook-chain-conflict:pre-push", OverlayCommands.LastError);
+        Assert.Equal("not owned", File.ReadAllText(path));
+        File.Delete(path);
+        Run("git", _root, "config", "core.hooksPath", ".githooks");
+        Assert.Equal(1, OverlayCommands.Execute(args));
+        Assert.Equal("overlay-requires-repository-local-hooks", OverlayCommands.LastError);
+        Assert.False(Directory.Exists(Path.Combine(_root, ".githooks")));
+        Run("git", _root, "config", "--unset", "core.hooksPath");
+        var linked = Path.Combine(_root, "linked");
+        Run("git", _root, "worktree", "add", "--detach", linked);
+        args[Array.IndexOf(args, "--root") + 1] = linked;
+        Assert.Equal(1, OverlayCommands.Execute(args));
+        Assert.Equal("overlay-requires-repository-local-hooks", OverlayCommands.LastError);
+        Assert.False(Directory.Exists(Path.Combine(linked, ".engloop-overlay")));
+    }
+
+    [Fact]
     public void Install_rejectsManagedPathAndHookConflictsBeforeMutation()
     {
         Directory.CreateDirectory(Path.Combine(_root, ".engloop"));
@@ -261,11 +284,15 @@ public sealed class OverlayCommandFailureTests : IDisposable
                         }
                         """);
             File.WriteAllText(Path.Combine(source, ".engloop-overlay", "packages", "broken.nupkg"), "not a package");
-            var files = OverlayArchive.CaptureStableFiles(source, [".config", ".engloop-overlay"]);
+            Directory.CreateDirectory(Path.Combine(source, "specs", "private"));
+            File.WriteAllText(Path.Combine(source, "specs", "private", "spec.md"), "private");
+            File.WriteAllText(Path.Combine(source, "local.md"), "private");
+            string[] roots = [".config", ".engloop-overlay", "specs/private", "local.md"];
+            var files = OverlayArchive.CaptureStableFiles(source, roots);
             var manifest = new OverlayManifest(
                 OverlayManifest.CurrentSchemaVersion, "overlay", "rollback-repository", null,
                 Run("git", source, "rev-parse", "HEAD").StandardOutput.Trim(), DateTimeOffset.UtcNow,
-                [".config", ".engloop-overlay"], ["/.config/", "/.engloop-overlay/"], ["pre-commit", "pre-push"],
+                roots, ["/.config/", "/.engloop-overlay/", "/specs/private/", "/local.md"], ["pre-commit", "pre-push"],
                 "9.9.9-rollback", ".engloop-overlay/packages/broken.nupkg", "extension", files);
             OverlayArchive.CreateArchive(source, manifest, archivePath);
 
@@ -273,11 +300,16 @@ public sealed class OverlayCommandFailureTests : IDisposable
             Run("git", target, "config", "user.email", "overlay@example.invalid");
             Run("git", target, "config", "user.name", "Overlay Test");
             var originalExclude = File.ReadAllText(Path.Combine(target, ".git", "info", "exclude"));
+            Directory.CreateDirectory(Path.Combine(target, "specs"));
+            File.WriteAllText(Path.Combine(target, "specs", "untouched.md"), "owner");
 
             Assert.NotEqual(0, OverlayCommands.Execute(["unpack", "--root", target, "--input", archivePath, "--repository-id", "rollback-repository"]));
             Assert.Contains("overlay-command-failed:dotnet", OverlayCommands.LastError);
             Assert.False(File.Exists(Path.Combine(target, ".config", "dotnet-tools.json")));
             Assert.False(Directory.Exists(Path.Combine(target, ".engloop-overlay")));
+            Assert.False(Directory.Exists(Path.Combine(target, "specs", "private")));
+            Assert.False(File.Exists(Path.Combine(target, "local.md")));
+            Assert.Equal("owner", File.ReadAllText(Path.Combine(target, "specs", "untouched.md")));
             Assert.Equal(originalExclude, File.ReadAllText(Path.Combine(target, ".git", "info", "exclude")));
         }
         finally

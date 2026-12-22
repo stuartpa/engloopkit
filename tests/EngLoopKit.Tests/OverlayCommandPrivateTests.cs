@@ -85,6 +85,41 @@ public sealed class OverlayCommandPrivateTests : IDisposable
         Assert.DoesNotContain("dotnet", hook);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("custom rule")]
+    [InlineData("/first\r\n# mixed\nlast")]
+    [InlineData("\uFEFF# keep BOM\r\n/last\r\n")]
+    [InlineData("one\n\n")]
+    public void ManagedExclude_preservesUsersBytesAcrossRegistrationAndRemoval(string original)
+    {
+        var path = Path.Combine(_root, ".git", "info", "exclude");
+        File.WriteAllText(path, original);
+        Invoke<object?>("WriteOverlayExcludes", path, "clean");
+        Invoke<object?>("WriteManagedExcludeBlock", path, (object)new[] { "/specs/001-new work/" });
+        var managed = Invoke<string>("ReadExclude", path);
+        Assert.Equal(original, Invoke<string>("WithoutExcludeBlock", managed));
+        var separated = original.Length == 0 || original.EndsWith('\n') ? original : original + "\n";
+        Assert.Equal(separated + "/late-rule\r\n", Invoke<string>("WithoutExcludeBlock", managed + "/late-rule\r\n"));
+    }
+
+    [Theory]
+    [InlineData("# <<< ELK_OVERLAY_MANAGED <<<")]
+    [InlineData("# >>> ELK_OVERLAY_MANAGED >>> v2\n# >>> ELK_OVERLAY_MANAGED >>>\n# <<< ELK_OVERLAY_MANAGED <<<\n")]
+    [InlineData("# >>> ELK_OVERLAY_MANAGED >>>\n# <<< ELK_OVERLAY_MANAGED <<<\n# <<< ELK_OVERLAY_MANAGED <<<\n")]
+    [InlineData("# <<< ELK_OVERLAY_MANAGED <<<\n# >>> ELK_OVERLAY_MANAGED >>>\n")]
+    [InlineData("# >>> ELK_OVERLAY_MANAGED >>>\n# <<< ELK_OVERLAY_MANAGED <<< trailing text\n")]
+    [InlineData("# >>> ELK_OVERLAY_MANAGED >>> v3\n# <<< ELK_OVERLAY_MANAGED <<<\n")]
+    public void ManagedExclude_refusesAmbiguousOwnershipWithoutLosingRules(string markers)
+    {
+        var path = Path.Combine(_root, ".git", "info", "exclude");
+        var original = "before\r\n" + markers + "\r\nafter";
+        File.WriteAllText(path, original);
+        var error = Assert.Throws<InvalidOperationException>(() => Invoke<object?>("WriteOverlayExcludes", path, "clean"));
+        Assert.Equal("overlay-exclude-block-malformed", error.Message);
+        Assert.Equal(original, File.ReadAllText(path));
+    }
+
     [Fact]
     public void OverlayHelpers_coverMissingExcludeRollbackAndFileComparisonAlternatives()
     {
@@ -327,6 +362,21 @@ public sealed class OverlayCommandPrivateTests : IDisposable
         File.WriteAllText(Path.Combine(_root, ".specify", "extensions", ".registry"), "tracked");
         RunGit("add", "-f", ".specify/extensions/.registry");
         var metadata = Path.Combine(_root, ".specify", "integration.json");
+        Assert.Equal("overlay-copilot-integration-missing", Assert.Throws<InvalidOperationException>(() =>
+            Invoke<object?>("PreflightInstall", _root, "coexist")).Message);
+        foreach (var invalid in new[]
+        {
+            "{}",
+            """{"default_integration":"other"}""",
+            """{"default_integration":"copilot"}""",
+            """{"default_integration":"copilot","integration_settings":{}}""",
+            """{"default_integration":"copilot","integration_settings":{"copilot":{}}}"""
+        })
+        {
+            File.WriteAllText(metadata, invalid);
+            var failure = Assert.Throws<InvalidOperationException>(() => Invoke<object?>("PreflightInstall", _root, "coexist"));
+            Assert.Contains("overlay-requires-copilot-commands-layout", failure.Message);
+        }
         File.WriteAllText(metadata, """{"default_integration":"copilot","integration_settings":{"copilot":{"invoke_separator":"-"}}}""");
         var error = Assert.Throws<InvalidOperationException>(() => Invoke<object?>("PreflightInstall", _root, "coexist"));
         Assert.Contains("overlay-requires-copilot-commands-layout", error.Message);
@@ -436,11 +486,9 @@ public sealed class OverlayCommandPrivateTests : IDisposable
     [Fact]
     public void RemovalHelpers_validatePlanExcludeHooksAndSharedHostState()
     {
-        var exclude = Path.Combine(_root, ".git", "info", "exclude");
-        Assert.Throws<InvalidOperationException>(() => Invoke<object?>("WriteExcludeWithoutManagedBlock", exclude, "unrelated\n"));
-        Assert.Throws<InvalidOperationException>(() => Invoke<object?>("WriteExcludeWithoutManagedBlock", exclude, "# >>> ELK_OVERLAY_MANAGED >>>\nmissing-end\n"));
-        Invoke<object?>("WriteExcludeWithoutManagedBlock", exclude, "before\n# >>> ELK_OVERLAY_MANAGED >>>\n/owned/\n# <<< ELK_OVERLAY_MANAGED <<<\nafter\n");
-        Assert.Equal("before\nafter\n", File.ReadAllText(exclude));
+        Assert.Throws<InvalidOperationException>(() => Invoke<string>("WithoutExcludeBlock", "unrelated\n"));
+        Assert.Throws<InvalidOperationException>(() => Invoke<string>("WithoutExcludeBlock", "# >>> ELK_OVERLAY_MANAGED >>>\nmissing-end\n"));
+        Assert.Equal("before\nafter\n", Invoke<string>("WithoutExcludeBlock", "before\n# >>> ELK_OVERLAY_MANAGED >>>\n/owned/\n# <<< ELK_OVERLAY_MANAGED <<<\nafter\n"));
 
         var hooks = Path.Combine(_root, ".git", "hooks");
         File.WriteAllText(Path.Combine(hooks, "pre-commit"), "foreign");
@@ -473,10 +521,8 @@ public sealed class OverlayCommandPrivateTests : IDisposable
     [Fact]
     public void RemovalRollbackHelpers_restoreFilesDirectories_andEmptyExclude()
     {
-        var exclude = Path.Combine(_root, ".git", "info", "exclude");
-        Invoke<object?>("WriteExcludeWithoutManagedBlock", exclude,
-            "# >>> ELK_OVERLAY_MANAGED >>>\n/owned/\n# <<< ELK_OVERLAY_MANAGED <<<\n");
-        Assert.Equal(string.Empty, File.ReadAllText(exclude));
+        Assert.Equal(string.Empty, Invoke<string>("WithoutExcludeBlock",
+            "# >>> ELK_OVERLAY_MANAGED >>>\n/owned/\n# <<< ELK_OVERLAY_MANAGED <<<\n"));
 
         Assert.Throws<InvalidOperationException>(() =>
             Invoke<object?>("PreflightRemovalHooks", _root, (object)new[] { "missing-hook" }));
@@ -517,7 +563,7 @@ public sealed class OverlayCommandPrivateTests : IDisposable
     {
         var exclude = Path.Combine(_root, ".git", "info", "exclude");
         File.Delete(exclude);
-        Assert.Throws<InvalidOperationException>(() => Invoke<object?>("WriteExcludeWithoutManagedBlock", exclude, string.Empty));
+        Assert.Throws<InvalidOperationException>(() => Invoke<string>("WithoutExcludeBlock", string.Empty));
 
         var hooks = Path.Combine(_root, ".git", "hooks");
         var prePush = Path.Combine(hooks, "pre-push");

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Text.Json;
+using EngLoopKit.Components.Overlay;
 using EngLoopKit.Tool;
 using Xunit;
 
@@ -51,6 +52,9 @@ public sealed class OverlayCommandTests : IDisposable
         Assert.NotEqual(0, OverlayCommands.Execute(["install", "--root", _source]));
 
         File.WriteAllText(Path.Combine(_source, "HANDOFF.md"), "Private design input");
+        var exclude = Path.Combine(_source, ".git", "info", "exclude");
+        File.WriteAllText(exclude, "# owner rules\r\n/owner", new System.Text.UTF8Encoding(true));
+        var initial = File.ReadAllBytes(exclude);
         var installExit = OverlayCommands.Execute([.. InstallArgs(_source, nupkg, extension), "--with-processes"]);
         Assert.True(installExit == 0, OverlayCommands.LastError);
         Assert.Equal(0, OverlayCommands.Execute(["verify", "--root", _source]));
@@ -93,6 +97,11 @@ public sealed class OverlayCommandTests : IDisposable
         File.AppendAllText(Path.Combine(_source, "README.md"), "\nOrdinary project change\n");
         Run("git", _source, "commit", "-am", "ordinary change");
         Run("git", _source, "push");
+        var protectedRules = File.ReadAllBytes(exclude);
+        File.AppendAllText(exclude, "# >>> ELK_OVERLAY_MANAGED >>> v2\n");
+        var malformed = Run("git", _source, ["commit", "--allow-empty", "-m", "must not accept an ambiguous guard"], throwOnFailure: false);
+        Assert.Contains("overlay-exclude-block-malformed", malformed.StandardError);
+        File.WriteAllBytes(exclude, protectedRules);
         Run("git", _source, "switch", "-c", "private-fixture");
         Run("git", _source, "add", "-f", privatePath);
         var privateCommit = Run("git", _source, ["commit", "-m", "private"], throwOnFailure: false);
@@ -136,7 +145,17 @@ public sealed class OverlayCommandTests : IDisposable
 
         Clone(_wrong);
         Assert.NotEqual(0, OverlayCommands.Execute(["unpack", "--root", _wrong, "--input", _archive, "--repository-id", "wrong-identity"]));
+        var collision = Path.Combine(_wrong, "specs", "001-private work");
+        Directory.CreateDirectory(collision);
+        File.WriteAllText(Path.Combine(collision, "spec.md"), "unrelated spec");
+        Assert.Equal(1, OverlayCommands.Execute(["unpack", "--root", _wrong, "--input", _archive, "--repository-id", "overlay-test-repository"]));
+        Assert.Equal("overlay-unpack-collision:specs/001-private work", OverlayCommands.LastError);
+        Assert.Equal("unrelated spec", File.ReadAllText(Path.Combine(collision, "spec.md")));
         Assert.False(Directory.Exists(Path.Combine(_wrong, ".engloop")));
+        RemoveOverlay(_source);
+        Assert.Equal(initial, File.ReadAllBytes(exclude));
+        Assert.Equal("Private design input", File.ReadAllText(Path.Combine(_source, "HANDOFF.md")));
+        Assert.Equal("?? HANDOFF.md", Run("git", _source, "status", "--short").StandardOutput.Trim());
     }
 
     [Fact]
@@ -166,15 +185,57 @@ public sealed class OverlayCommandTests : IDisposable
         var spec = Path.Combine(_target, registered, "spec.md");
         Directory.CreateDirectory(Path.GetDirectoryName(spec)!);
         File.WriteAllText(spec, "Keep this private work");
-        var before = File.ReadAllBytes(Path.Combine(_target, ".engloop-overlay", "manifest.json"));
+        var localManifest = Path.Combine(_target, ".engloop-overlay", "manifest.json");
+        var before = File.ReadAllBytes(localManifest);
         var next = BuildArtifacts(_nextVersion);
         string[] Upgrade(string archive) => ["upgrade", "--root", _target, "--mode", "overlay", "--tool-version", _nextVersion,
             "--tool-nupkg", next.Nupkg, "--extension-archive", archive, "--sek-assets", SekAssets];
+        var old = OverlayArchive.ParseManifest(File.ReadAllText(localManifest));
+        File.WriteAllText(localManifest, OverlayArchive.SerializeManifest(old with { ToolVersion = "0.0.1" }));
+        Assert.Equal(1, OverlayCommands.Execute(Upgrade(next.Extension)));
+        Assert.Equal("overlay-upgrade-installed-version-mismatch", OverlayCommands.LastError);
+        File.WriteAllText(localManifest, OverlayArchive.SerializeManifest(old with {
+            ManagedRoots = old.ManagedRoots.Except(["LEARNINGS.md"]).ToArray(),
+            Files = old.Files.Where(file => file.RelativePath != "LEARNINGS.md").ToArray()
+        }));
+        Assert.Equal(1, OverlayCommands.Execute(Upgrade(next.Extension)));
+        Assert.Equal("overlay-upgrade-conflict:LEARNINGS.md", OverlayCommands.LastError);
+        File.WriteAllBytes(localManifest, before);
         Assert.Equal(1, OverlayCommands.Execute(Upgrade(extension)));
         Assert.Equal("overlay-extension-identity-mismatch", OverlayCommands.LastError);
         Assert.Equal(before, File.ReadAllBytes(Path.Combine(_target, ".engloop-overlay", "manifest.json")));
         Assert.Equal(0, OverlayCommands.Execute(["verify", "--root", _target]));
         Assert.False(Directory.Exists(ToolCachePath(_nextVersion)));
+        var privateFiles = new[] { ".engloop/incidents/IN001.md", ".engloop/postmortems/PM001.md", ".specify/bugs/one/assessment.md",
+            ".specify/assessments/two/decision.md", ".github/skills/authored/SKILL.md", "scripts/local.ps1" };
+        foreach (var path in privateFiles)
+        {
+            var full = Path.Combine(_target, path);
+            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+            File.WriteAllText(full, "owner data: " + path);
+        }
+        var preserved = old.Files.Select(file => file.RelativePath).Concat(privateFiles)
+            .Concat([".git/hooks/pre-commit", ".git/hooks/pre-push", ".git/info/exclude", ".engloop-overlay/manifest.json", "specs/001-private/spec.md"])
+            .ToDictionary(path => path, path => OverlayArchive.Sha256File(Path.Combine(_target, path)));
+        var invalid = Path.Combine(_work, "invalid-command.zip");
+        File.Copy(next.Extension, invalid);
+        using (var archive = ZipFile.Open(invalid, ZipArchiveMode.Update))
+        {
+            const string command = "commands/speckit.engloop.20-incident.md";
+            var entry = archive.GetEntry(command)!;
+            string body;
+            using (var reader = new StreamReader(entry.Open())) body = reader.ReadToEnd();
+            entry.Delete();
+            using var writer = new StreamWriter(archive.CreateEntry(command).Open());
+            writer.Write(body.Replace("send: true", "send: false"));
+        }
+        Assert.Equal(1, OverlayCommands.Execute([.. Upgrade(invalid), "--with-processes"]));
+        Assert.Equal("overlay-invalid-installed-agents", OverlayCommands.LastError);
+        foreach (var (path, hash) in preserved)
+            Assert.Equal(hash, OverlayArchive.Sha256File(Path.Combine(_target, path)));
+        Assert.False(File.Exists(Path.Combine(_target, ".github", "agents", "speckit.bug.test.agent.md")));
+        Assert.False(File.Exists(Path.Combine(_target, ".engloop-overlay", "packages", Path.GetFileName(next.Nupkg))));
+        Assert.Equal(0, OverlayCommands.Execute(["verify", "--root", _target]));
         Assert.True(OverlayCommands.Execute(Upgrade(next.Extension)) == 0, OverlayCommands.LastError);
         Assert.Equal("Keep this private work", File.ReadAllText(spec));
         Assert.Equal(0, Run("git", _target, "check-ignore", "-q", "--", registered + "/spec.md").ExitCode);
@@ -247,6 +308,8 @@ public sealed class OverlayCommandTests : IDisposable
 
         var (nupkg, extension) = BuildArtifacts();
         InstallDriver(nupkg);
+        Assert.Equal(1, OverlayCommands.Execute([.. InstallArgs(_source, nupkg, extension, "coexist"), "--with-processes"]));
+        Assert.Equal("overlay-processes-require-clean-host", OverlayCommands.LastError);
         var installExit = OverlayCommands.Execute(InstallArgs(_source, nupkg, extension, "coexist"));
         Assert.True(installExit == 0, OverlayCommands.LastError);
 
@@ -270,6 +333,31 @@ public sealed class OverlayCommandTests : IDisposable
         Assert.Equal(string.Empty, Run("git", _source, "ls-files", "--", ".github/agents/speckit.engloop.01-northstar.agent.md").StandardOutput.Trim());
         Assert.Equal(".github/agents/existing.agent.md", Run("git", _source, "ls-files", "--", ".github/agents/existing.agent.md").StandardOutput.Trim());
 
+        Assert.Equal(0, OverlayCommands.Execute(["pack", "--root", _source, "--output", _archive]));
+        Clone(_target);
+        Run("specify", _target, "init", "--here", "--force", "--integration", "copilot", "--script", "ps",
+            "--ignore-agent-tools", "--integration-options", "--commands --events false");
+        var targetHook = Path.Combine(_target, ".git", "hooks", "pre-commit");
+        var targetAgent = Path.Combine(_target, ".github", "agents", "existing.agent.md");
+        var targetBytes = File.ReadAllBytes(targetAgent);
+        const string targetPrior = "#!/bin/sh\nexit 0\n";
+        File.WriteAllText(targetHook, targetPrior);
+        Assert.True(OverlayCommands.Execute(["unpack", "--root", _target, "--input", _archive, "--repository-id", "overlay-test-repository"]) == 0,
+            OverlayCommands.LastError);
+        Assert.Equal(0, OverlayCommands.Execute(["verify", "--root", _target, "--mode", "all"]));
+        RemoveOverlay(_target);
+        Assert.Equal(targetPrior, File.ReadAllText(targetHook));
+        Assert.False(File.Exists(Path.Combine(_target, ".git", "hooks", "pre-push")));
+        Assert.Equal(targetBytes, File.ReadAllBytes(targetAgent));
+
+        if (trackHostMetadata)
+        {
+            var next = BuildArtifacts(_nextVersion);
+            Assert.True(OverlayCommands.Execute(["upgrade", "--mode", "overlay", "--root", _source, "--tool-version", _nextVersion,
+                "--tool-nupkg", next.Nupkg, "--extension-archive", next.Extension, "--sek-assets", SekAssets]) == 0, OverlayCommands.LastError);
+            Assert.Equal(registryBytes, File.ReadAllBytes(registry));
+            Assert.Equal(extensionsYmlBytes, File.ReadAllBytes(extensionsYml));
+        }
         var manifestPath = Path.Combine(_source, ".engloop-overlay", "manifest.json");
         using var manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
         var token = $"REMOVE-OVERLAY:{manifest.RootElement.GetProperty("RepositoryId").GetString()}@{manifest.RootElement.GetProperty("BaseRevision").GetString()}";
@@ -285,6 +373,13 @@ public sealed class OverlayCommandTests : IDisposable
         }
         Assert.Equal(lfsHookBytes, File.ReadAllBytes(prePush));
         Assert.False(File.Exists(prePush + ".elk-prior"));
+    }
+
+    private static void RemoveOverlay(string root)
+    {
+        var manifest = OverlayArchive.ParseManifest(File.ReadAllText(Path.Combine(root, ".engloop-overlay", "manifest.json")));
+        var token = $"REMOVE-OVERLAY:{manifest.RepositoryId}@{manifest.BaseRevision}";
+        Assert.True(OverlayCommands.Execute(["remove", "--root", root, "--confirm", token]) == 0, OverlayCommands.LastError);
     }
 
     private void CreateRepository()

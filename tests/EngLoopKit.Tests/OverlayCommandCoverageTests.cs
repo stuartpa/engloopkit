@@ -208,6 +208,42 @@ public sealed class OverlayCommandCoverageTests : IDisposable
     }
 
     [Fact]
+    public void Register_neverTakesOwnershipOfExistingWorkOrGlobPatterns()
+    {
+        CreateOverlayState();
+        var manifest = Path.Combine(_root, ".engloop-overlay", "manifest.json");
+        var exclude = Path.Combine(_root, ".git", "info", "exclude");
+        var originalManifest = File.ReadAllBytes(manifest);
+        var originalExclude = File.ReadAllBytes(exclude);
+        var note = Path.Combine(_root, "specs", "owner's plan.md");
+        Directory.CreateDirectory(Path.GetDirectoryName(note)!);
+        File.WriteAllText(note, "existing work");
+        foreach (var path in new[] { "specs", "specs/owner's plan.md", "specs/*", "specs/[ab]", "specs/partial ", "specs./ambiguous" })
+        {
+            Assert.Equal(1, OverlayCommands.Execute(["register", "--root", _root, "--file", path]));
+            Assert.StartsWith("overlay-register-", OverlayCommands.LastError);
+            Assert.Equal(originalManifest, File.ReadAllBytes(manifest));
+            Assert.Equal(originalExclude, File.ReadAllBytes(exclude));
+            Assert.Equal("existing work", File.ReadAllText(note));
+        }
+        File.WriteAllText(Path.Combine(_root, ".gitignore"), "!kept.md\n");
+        Assert.Equal(1, OverlayCommands.Execute(["register", "--root", _root, "--file", "kept.md"]));
+        Assert.Equal("overlay-register-path-not-ignored:kept.md", OverlayCommands.LastError);
+        Assert.Equal(originalManifest, File.ReadAllBytes(manifest));
+        Assert.Equal(originalExclude, File.ReadAllBytes(exclude));
+        const string privateFile = "specs/caf\u00e9 owner's result.md";
+        Assert.Equal(0, OverlayCommands.Execute(["register", "--root", _root, "--file", privateFile]));
+        File.WriteAllText(Path.Combine(_root, privateFile), "private");
+        Assert.Equal(0, OverlayCommands.Execute(["register", "--root", _root, "--file", privateFile]));
+        Run("git", _root, "add", "-f", privateFile);
+        Assert.Equal(1, OverlayCommands.Execute(["verify", "--root", _root, "--mode", "staged"]));
+        Assert.Equal("overlay-managed-path-staged:" + privateFile, OverlayCommands.LastError);
+        Run("git", _root, "commit", "--no-verify", "-m", "intentional fixture");
+        Assert.Equal(1, OverlayCommands.Execute(["verify", "--root", _root, "--mode", "push"]));
+        Assert.Equal("overlay-managed-path-in-history:" + privateFile, OverlayCommands.LastError);
+    }
+
+    [Fact]
     public void Remove_deletesManifestOwnedAndRegisteredPaths_restoresPriorHook_andPreservesUnrelatedFiles()
     {
         CreateOverlayState();
