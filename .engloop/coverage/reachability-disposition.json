@@ -26,28 +26,120 @@
       "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
     },
     {
-      "id": "93df99c5050571290cf4ee0e7a1b7102e3f8e7d6ccf4583a2ab9f40ffafc77de",
-      "pathSetSha256": "b3ca38880a296b6cc8fbf019c47688fdaabfe2dc789572930ddb98415e745f65",
+      "id": "0691708800bad455b9da9f9bd8c0346a5cc4d2c8e4d528f256aa1a837596aef5",
+      "pathSetSha256": "df7501306869fc7780a5511c7b9af97e0b214c371daa8ac0a54ba1eca874b2d2",
       "disposition": "reviewed-direct-only",
-      "rationale": "Source-declared type EngLoopKit.Components.DocumentValidation.SetCoverage is a domain-free component per the architecture boundary, not a transition in the generated EngLoop model. The direct component contract is owned by tests/EngLoopKit.Tests/DocumentValidationTests.cs, tests/EngLoopKit.Tests/DocumentValidationEdgeTests.cs; every uncovered member/path remains listed and the 95% module gate still applies.",
+      "rationale": "Git and tool transactions are independent of the in-memory delivery cursor. Disposable checkouts exercise both host layouts, literal paths, exact exclude restoration, staged and pushed changes, pack, unpack and late upgrade rollback.",
       "reviewer": "Copilot source review",
       "testEvidence": [
-        "tests/EngLoopKit.Tests/DocumentValidationTests.cs",
-        "tests/EngLoopKit.Tests/DocumentValidationEdgeTests.cs"
+        "tests/EngLoopKit.Tests/OverlayCommandTests.cs",
+        "tests/EngLoopKit.Tests/OverlayCommandPrivateTests.cs",
+        "tests/EngLoopKit.Tests/OverlayCommandCoverageTests.cs",
+        "tests/EngLoopKit.Tests/OverlayCommandFailureTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "09faced72d5c5a7817de45ab5567a80313b2f3133ae96e15c6e6d069ab928d4f",
+      "pathSetSha256": "662f2702eef1604d8ca126b3f43259d8f98125d66ad37d557b8c9911fe6d127e",
+      "disposition": "reviewed-direct-only",
+      "rationale": "Source-declared type EngLoopKit.Components.Numbering.MonotonicCounters is a domain-free component per the architecture boundary, not a transition in the generated EngLoop model. The direct component contract is owned by tests/EngLoopKit.Tests/NumberingRegistryTests.cs; every uncovered member/path remains listed and the 95% module gate still applies.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/NumberingRegistryTests.cs"
       ],
       "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
     },
     {
-      "id": "b513338fedcf6e68dbba6eb7f7abdc73db51b0b7343aa08bff6332affd01c1fa",
-      "pathSetSha256": "2cb7eaa77898816309f82ce520eb9a325d0dd16d181eb858afc6f1dbd1b11428",
+      "id": "13456c2ec734d8c9acf53bde8f8cc2c5a59916bf55c4389d6b8caaed0a6425cf",
+      "pathSetSha256": "eab2ca881c110965ec1b98b1d490dd0f503013c1eff4c874d1df2d3b3b36d4d1",
       "disposition": "reviewed-direct-only",
-      "rationale": "Source-declared type EngLoopKit.Components.DocumentValidation.SetCoverageResult is a domain-free component per the architecture boundary, not a transition in the generated EngLoop model. The direct component contract is owned by tests/EngLoopKit.Tests/DocumentValidationTests.cs, tests/EngLoopKit.Tests/DocumentValidationEdgeTests.cs; every uncovered member/path remains listed and the 95% module gate still applies.",
+      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs, tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
       "reviewer": "Copilot source review",
       "testEvidence": [
-        "tests/EngLoopKit.Tests/DocumentValidationTests.cs",
-        "tests/EngLoopKit.Tests/DocumentValidationEdgeTests.cs"
+        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
+        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs"
       ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "150d931a5fe92f21fa9bf27abd7fa3f3eb23373fd2e843fc629902eb8a313cbc",
+      "pathSetSha256": "19d917f98a1ce6c4107e43a83a6bb6a938b50db59a74b3685d179e10b942d53a",
+      "disposition": "reviewed-direct-only",
+      "rationale": "Command-line dispatch and usage errors belong to the public CLI boundary. The direct fixtures exercise commands and malformed arguments without a synthetic workflow transition.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/ToolValidationCommandTests.cs",
+        "tests/EngLoopKit.Tests/ToolSurfaceFailureTests.cs",
+        "tests/EngLoopKit.Tests/InstallationValidationTests.cs",
+        "tests/EngLoopKit.Tests/OverlayCommandTests.cs",
+        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "1ae036b10eee3ac1892736969801a2fc44651d6296beaf1c176b2a88966dd92e",
+      "pathSetSha256": "7977403a4208f668c44cd2c7b3a51de8fbf20f286852aa16222b3a34014afee2",
+      "disposition": "reviewed-direct-only",
+      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs, tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
+        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "2448863cbc0a385fbbc1f0167c31d5821c3788493ad8d930a2aa04a4d8c54f10",
+      "pathSetSha256": "5e19c9842b94c19d25ee9be99a584523d1b1c21efc0ff10b41987dcc7f5b2ca5",
+      "disposition": "reviewed-direct-only",
+      "rationale": "Configuration, runway, timeline and repair evidence are data contracts at the input boundary. Check parsing, incomplete inputs and closure classification with direct fixtures.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
+        "tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs",
+        "tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs",
+        "tests/EngLoopKit.Tests/CoreNegativeContractTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "2605595ab1a99b4b93e7088e242c768a28848402edc8cea69cd15e6978bab22e",
+      "pathSetSha256": "e6b03550e96363758d993d7345f587929f471f04390cfd48b3725109346296f4",
+      "disposition": "reviewed-direct-only",
+      "rationale": "Configuration, runway, timeline and repair evidence are data contracts at the input boundary. Check parsing, incomplete inputs and closure classification with direct fixtures.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
+        "tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs",
+        "tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs",
+        "tests/EngLoopKit.Tests/CoreNegativeContractTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "277900f1a8b1a73b558be7fe1011f462fb70f11224dc44c614982403ad19773f",
+      "pathSetSha256": "90fb40d1eba9727d1367104c7e7fbe2f0340b78dddbb06b56b0264cbb994b295",
+      "disposition": "reviewed-direct-only",
+      "rationale": "The model supplies the outcome of evidence validation, not the file parser, proof JSON, Git or native SEK processes. Direct fixtures test the first PM, mitigation, overlapping reports, immutable routes, complaint retests, native 0.1.4 proof, checkpoint continuity and historical supplements.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs",
+        "tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "2ec289fb34719067efab7c5214ccec835de4f8badfb69ede40030e33d2d6f30d",
+      "pathSetSha256": "203b241c5a940583a3e9728ce02dbcaa36589cda08eeca1e943a635572ac51fe",
+      "disposition": "reviewed-direct-only",
+      "rationale": "CORD002 exercises all 1,129 transitions and the per-input demand guard. The remaining lines are external evidence, root/unknown command, revision and technical stabilization checks supplied directly to Evaluate, not missing workflow actions.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/EngineeringLoopTests.cs",
+        "tests/EngLoopKit.Tests/LoopFacadeTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
     },
     {
       "id": "2ef91ce48926299a93422fbdcae14019835a7529c726c2a0fef8d16143261942",
@@ -62,30 +154,42 @@
       "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
     },
     {
-      "id": "09faced72d5c5a7817de45ab5567a80313b2f3133ae96e15c6e6d069ab928d4f",
-      "pathSetSha256": "662f2702eef1604d8ca126b3f43259d8f98125d66ad37d557b8c9911fe6d127e",
+      "id": "2fbab7d8428dbaac22ec3b24a93f4a8a7f6f737720acb8afeeaa8616a5797534",
+      "pathSetSha256": "978b5210e7ceebfaaccf5759cef122046f295bb2457937c56f3e1f155b108951",
       "disposition": "reviewed-direct-only",
-      "rationale": "Source-declared type EngLoopKit.Components.Numbering.MonotonicCounters is a domain-free component per the architecture boundary, not a transition in the generated EngLoop model. The direct component contract is owned by tests/EngLoopKit.Tests/NumberingRegistryTests.cs; every uncovered member/path remains listed and the 95% module gate still applies.",
+      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs, tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
       "reviewer": "Copilot source review",
       "testEvidence": [
-        "tests/EngLoopKit.Tests/NumberingRegistryTests.cs"
+        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
+        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs"
       ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
     },
     {
-      "id": "bb5f3d04f49b0d645f822b97e5a66b7546d26bc3fbf742db9b588c41b45cb506",
-      "pathSetSha256": "34023f21dc21f3ec39479387948a845060005264bbb5468ff7e1a360c55df393",
+      "id": "33454ec241ddc2f771302bb5830da876f91c39f97220230be73b0c4c823348e6",
+      "pathSetSha256": "90088fe0d7bdb0ce2ada11c0dd198af98d07e8b18b672495184bc6153eda82c0",
       "disposition": "reviewed-direct-only",
-      "rationale": "Source-declared type EngLoopKit.Components.Overlay.OverlayArchive is a domain-free component per the architecture boundary, not a transition in the generated EngLoop model. The direct component contract is owned by tests/EngLoopKit.Tests/OverlayArchiveTests.cs, tests/EngLoopKit.Tests/OverlayCommandCoverageTests.cs, tests/EngLoopKit.Tests/OverlayCommandFailureTests.cs, tests/EngLoopKit.Tests/OverlayCommandPrivateTests.cs, tests/EngLoopKit.Tests/OverlayCommandTests.cs; every uncovered member/path remains listed and the 95% module gate still applies.",
+      "rationale": "The model supplies the outcome of evidence validation, not the file parser, proof JSON, Git or native SEK processes. Direct fixtures test the first PM, mitigation, overlapping reports, immutable routes, complaint retests, native 0.1.4 proof, checkpoint continuity and historical supplements.",
       "reviewer": "Copilot source review",
       "testEvidence": [
-        "tests/EngLoopKit.Tests/OverlayArchiveTests.cs",
-        "tests/EngLoopKit.Tests/OverlayCommandCoverageTests.cs",
-        "tests/EngLoopKit.Tests/OverlayCommandFailureTests.cs",
-        "tests/EngLoopKit.Tests/OverlayCommandPrivateTests.cs",
-        "tests/EngLoopKit.Tests/OverlayCommandTests.cs"
+        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs",
+        "tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs"
       ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "446debb63792e0c8a6c7cdd5fcd14ce205483d2ff8c36db9e7f7bb36a4da5ef6",
+      "pathSetSha256": "92f8f7dadbc12521663c4fa5cd3d42315fc9229f2a44bb39e8208355429b0a31",
+      "disposition": "reviewed-direct-only",
+      "rationale": "Configuration, runway, timeline and repair evidence are data contracts at the input boundary. Check parsing, incomplete inputs and closure classification with direct fixtures.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
+        "tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs",
+        "tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs",
+        "tests/EngLoopKit.Tests/CoreNegativeContractTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
     },
     {
       "id": "456f330920571e5290675f22087fd45c5e14a7b487d2b0c42f4659df6c3cafd4",
@@ -103,10 +207,281 @@
       "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
     },
     {
+      "id": "4e34f7232d8c1d400675e5837161369362773bc533556783126f7651b88b134a",
+      "pathSetSha256": "62b248475d6848a8a79833a57f0784df0cbc6d0b0a5d48651937a8531eb6ec56",
+      "disposition": "reviewed-direct-only",
+      "rationale": "The model supplies the outcome of evidence validation, not the file parser, proof JSON, Git or native SEK processes. Direct fixtures test the first PM, mitigation, overlapping reports, immutable routes, complaint retests, native 0.1.4 proof, checkpoint continuity and historical supplements.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs",
+        "tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "5c0930785efd098b30e01ddeb8360423a66846e543624ee1b4530318bf88d814",
+      "pathSetSha256": "fe302e8cfb719e11408516d8c8d5a3dd35560c092939c83acc868c17659a037d",
+      "disposition": "reviewed-direct-only",
+      "rationale": "The model supplies the outcome of evidence validation, not the file parser, proof JSON, Git or native SEK processes. Direct fixtures test the first PM, mitigation, overlapping reports, immutable routes, complaint retests, native 0.1.4 proof, checkpoint continuity and historical supplements.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs",
+        "tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "5d9a1654e4a4867119245fae7bae435cae2095e26d7ee3a1285f50ee29ea550c",
+      "pathSetSha256": "9c94ff109bcb7e795f1c1f4d574423d1055b2a3e402043bd7fcbf6fa9a0c81f8",
+      "disposition": "reviewed-direct-only",
+      "rationale": "Configuration, runway, timeline and repair evidence are data contracts at the input boundary. Check parsing, incomplete inputs and closure classification with direct fixtures.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
+        "tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs",
+        "tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs",
+        "tests/EngLoopKit.Tests/CoreNegativeContractTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "67341979635e657b6241b509c10203af701b2c2e46971f045d91601e5a2ed216",
+      "pathSetSha256": "b344ee2b50d2155c3be67737eb627e30e43257a143b7a06bb3395486b7cae8a1",
+      "disposition": "reviewed-direct-only",
+      "rationale": "Direct state tests supply stale product revisions and exercise repair-ID, own-gate and original-symptom checks. These values are not parameters of a generated stage action.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/EngineeringLoopTests.cs",
+        "tests/EngLoopKit.Tests/CoreNegativeContractTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "6a3d873a9da13ca0befd1a1d11f4cb6eb80b8036b01b7ad5bdf5e5b03012ee88",
+      "pathSetSha256": "224115ad8b4a456f3a5f8606ca2f893d2e14e7e059f09331e235b4b575db189a",
+      "disposition": "reviewed-direct-only",
+      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/ReadinessGateTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/ReadinessGateTests.cs"
+      ],
+      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/evidence-and-readiness.md"
+    },
+    {
+      "id": "6b1167d3c3b86a1fbebc014a6f4f009ebcff15ef5bd679aa106e08d58685d38a",
+      "pathSetSha256": "ea2df4417bae344b31baf7e47b53ce6f791861c47dbdea3e2e3fb29e370fd919",
+      "disposition": "reviewed-direct-only",
+      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/NumberingRegistryTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/NumberingRegistryTests.cs"
+      ],
+      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
+    },
+    {
       "id": "6fa7eac276a34c1ad0e3235dab279040cf4b46a7a6d51975d6796408ba512550",
       "pathSetSha256": "8c6d55bca6636b22364d5dec628ef2acd0e9bf6697d0aa9bf0a4b244aa0f5e75",
       "disposition": "reviewed-direct-only",
       "rationale": "Source-declared type EngLoopKit.Components.Overlay.OverlayManifest is a domain-free component per the architecture boundary, not a transition in the generated EngLoop model. The direct component contract is owned by tests/EngLoopKit.Tests/OverlayArchiveTests.cs, tests/EngLoopKit.Tests/OverlayCommandCoverageTests.cs, tests/EngLoopKit.Tests/OverlayCommandFailureTests.cs, tests/EngLoopKit.Tests/OverlayCommandPrivateTests.cs, tests/EngLoopKit.Tests/OverlayCommandTests.cs; every uncovered member/path remains listed and the 95% module gate still applies.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/OverlayArchiveTests.cs",
+        "tests/EngLoopKit.Tests/OverlayCommandCoverageTests.cs",
+        "tests/EngLoopKit.Tests/OverlayCommandFailureTests.cs",
+        "tests/EngLoopKit.Tests/OverlayCommandPrivateTests.cs",
+        "tests/EngLoopKit.Tests/OverlayCommandTests.cs"
+      ],
+      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
+    },
+    {
+      "id": "767ea5e79debcbbbd393afe656910bf60767146064f18a015c25054115ea7b2f",
+      "pathSetSha256": "368491d5a7a9146b513c8636c075b3fad78b5dea001b881142c6d588656f6760",
+      "disposition": "reviewed-direct-only",
+      "rationale": "The model supplies the outcome of evidence validation, not the file parser, proof JSON, Git or native SEK processes. Direct fixtures test the first PM, mitigation, overlapping reports, immutable routes, complaint retests, native 0.1.4 proof, checkpoint continuity and historical supplements.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs",
+        "tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "77f899a8334c1ab4eea4cf2670fb20b7c00914dec0966f6002949f08ca54f308",
+      "pathSetSha256": "28e02d507fbc2117ad6746b008e2528936185c6f263a18f957cfd0246912ae17",
+      "disposition": "reviewed-direct-only",
+      "rationale": "Configuration, runway, timeline and repair evidence are data contracts at the input boundary. Check parsing, incomplete inputs and closure classification with direct fixtures.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
+        "tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs",
+        "tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs",
+        "tests/EngLoopKit.Tests/CoreNegativeContractTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "844d120e6121ad4bdf82529e218cb771f032583a453beb6f41280852c8364df6",
+      "pathSetSha256": "42b6b516fd0bd18164e654e7b42513da303ecd4d0c694b0ef8a356ff11f488c7",
+      "disposition": "reviewed-direct-only",
+      "rationale": "Git and tool transactions are independent of the in-memory delivery cursor. Disposable checkouts exercise both host layouts, literal paths, exact exclude restoration, staged and pushed changes, pack, unpack and late upgrade rollback.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/OverlayCommandTests.cs",
+        "tests/EngLoopKit.Tests/OverlayCommandPrivateTests.cs",
+        "tests/EngLoopKit.Tests/OverlayCommandCoverageTests.cs",
+        "tests/EngLoopKit.Tests/OverlayCommandFailureTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "8b2152828f238c7ac21836dd981152880ebf358f830338f2c1b2207e68b6e8b6",
+      "pathSetSha256": "ad4d1208fdd6d3ab2d343076aeff1cda5fdd245b78febc94d5bb4ec80c3a13e6",
+      "disposition": "reviewed-direct-only",
+      "rationale": "Configuration, runway, timeline and repair evidence are data contracts at the input boundary. Check parsing, incomplete inputs and closure classification with direct fixtures.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
+        "tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs",
+        "tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs",
+        "tests/EngLoopKit.Tests/CoreNegativeContractTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "8df4ac05e12ac96b5461f5d02a28d47c7e7ab7c1bc13d3a03871b2c8fff3ec93",
+      "pathSetSha256": "f97e219197dd93516e19220821f2394ea5f2578eaf0aae69946ae3ab5ce14e9e",
+      "disposition": "reviewed-direct-only",
+      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/ReadinessGateTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/ReadinessGateTests.cs"
+      ],
+      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/evidence-and-readiness.md"
+    },
+    {
+      "id": "9103abc03539a7441ce314d0a55dc02009020013e05c3beddf56a8e6d3e85ead",
+      "pathSetSha256": "fd6bed1875ba07ab6cd390e386b29fb9e4fcd570e2b09e7740a6eac031b8294c",
+      "disposition": "reviewed-direct-only",
+      "rationale": "Configuration, runway, timeline and repair evidence are data contracts at the input boundary. Check parsing, incomplete inputs and closure classification with direct fixtures.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
+        "tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs",
+        "tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs",
+        "tests/EngLoopKit.Tests/CoreNegativeContractTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "92a83771205e37c54b4b0d1aa3dc5f292417684b467f494bb5c11073caa24752",
+      "pathSetSha256": "c270644707973a1b1ef046ccba00d688e2f4600f7a3078ff7f00ef41cc3d99e0",
+      "disposition": "reviewed-direct-only",
+      "rationale": "Git and tool transactions are independent of the in-memory delivery cursor. Disposable checkouts exercise both host layouts, literal paths, exact exclude restoration, staged and pushed changes, pack, unpack and late upgrade rollback.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/OverlayCommandTests.cs",
+        "tests/EngLoopKit.Tests/OverlayCommandPrivateTests.cs",
+        "tests/EngLoopKit.Tests/OverlayCommandCoverageTests.cs",
+        "tests/EngLoopKit.Tests/OverlayCommandFailureTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "93df99c5050571290cf4ee0e7a1b7102e3f8e7d6ccf4583a2ab9f40ffafc77de",
+      "pathSetSha256": "b3ca38880a296b6cc8fbf019c47688fdaabfe2dc789572930ddb98415e745f65",
+      "disposition": "reviewed-direct-only",
+      "rationale": "Source-declared type EngLoopKit.Components.DocumentValidation.SetCoverage is a domain-free component per the architecture boundary, not a transition in the generated EngLoop model. The direct component contract is owned by tests/EngLoopKit.Tests/DocumentValidationTests.cs, tests/EngLoopKit.Tests/DocumentValidationEdgeTests.cs; every uncovered member/path remains listed and the 95% module gate still applies.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/DocumentValidationTests.cs",
+        "tests/EngLoopKit.Tests/DocumentValidationEdgeTests.cs"
+      ],
+      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
+    },
+    {
+      "id": "9a2d7ba7976d5323536d6426bc388a2bd98a0ebd64e3042bd547066413079244",
+      "pathSetSha256": "f2e9a82215c2f426472e4167ea85d6f15f52e8c7381b55f014d06b0b84e3b2e3",
+      "disposition": "reviewed-direct-only",
+      "rationale": "The model supplies the outcome of evidence validation, not the file parser, proof JSON, Git or native SEK processes. Direct fixtures test the first PM, mitigation, overlapping reports, immutable routes, complaint retests, native 0.1.4 proof, checkpoint continuity and historical supplements.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs",
+        "tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "9f46aac56a77e772008b1aa501b6d53940c0f1c5661137f198ad14529116ceab",
+      "pathSetSha256": "70a00b5fd2c56090db069893caaec0942da2359c48d984138a0eeff20b65f165",
+      "disposition": "reviewed-direct-only",
+      "rationale": "The generated suite supplies Loop actions, not CLI arguments, files or process outcomes. Direct CLI and installed-host tests exercise malformed handoffs, command roots, proof retries, reachability and measured readiness.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/ToolValidationCommandTests.cs",
+        "tests/EngLoopKit.Tests/ToolSurfaceFailureTests.cs",
+        "tests/EngLoopKit.Tests/InstalledCommandSurfaceTests.cs",
+        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs",
+        "tests/EngLoopKit.Tests/ReadinessGateTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "a306179f5e857734a0871a56af19a09d91fc34fc8763729ed405b959bf72a557",
+      "pathSetSha256": "771cc52576eca31adf3fca6bbb94b8209e04bd0ac5fe8f08a711ae51d92439a0",
+      "disposition": "reviewed-direct-only",
+      "rationale": "The model supplies the outcome of evidence validation, not the file parser, proof JSON, Git or native SEK processes. Direct fixtures test the first PM, mitigation, overlapping reports, immutable routes, complaint retests, native 0.1.4 proof, checkpoint continuity and historical supplements.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs",
+        "tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "aaa9c567fe817a4f689c054dfd4918eb10af6f02afd3bb2f8a5db19c8f13bfbd",
+      "pathSetSha256": "8353ead04e2f2b80aba443012143d8dbcf2354401a945d39682b9d0d93da2c2c",
+      "disposition": "reviewed-direct-only",
+      "rationale": "Configuration, runway, timeline and repair evidence are data contracts at the input boundary. Check parsing, incomplete inputs and closure classification with direct fixtures.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
+        "tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs",
+        "tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs",
+        "tests/EngLoopKit.Tests/CoreNegativeContractTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "b513338fedcf6e68dbba6eb7f7abdc73db51b0b7343aa08bff6332affd01c1fa",
+      "pathSetSha256": "2cb7eaa77898816309f82ce520eb9a325d0dd16d181eb858afc6f1dbd1b11428",
+      "disposition": "reviewed-direct-only",
+      "rationale": "Source-declared type EngLoopKit.Components.DocumentValidation.SetCoverageResult is a domain-free component per the architecture boundary, not a transition in the generated EngLoop model. The direct component contract is owned by tests/EngLoopKit.Tests/DocumentValidationTests.cs, tests/EngLoopKit.Tests/DocumentValidationEdgeTests.cs; every uncovered member/path remains listed and the 95% module gate still applies.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/DocumentValidationTests.cs",
+        "tests/EngLoopKit.Tests/DocumentValidationEdgeTests.cs"
+      ],
+      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
+    },
+    {
+      "id": "b6f2bd1713b18bb7091d6c8838a0f2a4f6a9fc6990d0b346a39e48d8dd5d9e24",
+      "pathSetSha256": "c174660f36a914a44ca84b886aa2bc35a80bc15b0bc4ce5ed713d20a60c58776",
+      "disposition": "reviewed-direct-only",
+      "rationale": "Configuration, runway, timeline and repair evidence are data contracts at the input boundary. Check parsing, incomplete inputs and closure classification with direct fixtures.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
+        "tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs",
+        "tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs",
+        "tests/EngLoopKit.Tests/CoreNegativeContractTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "bb5f3d04f49b0d645f822b97e5a66b7546d26bc3fbf742db9b588c41b45cb506",
+      "pathSetSha256": "34023f21dc21f3ec39479387948a845060005264bbb5468ff7e1a360c55df393",
+      "disposition": "reviewed-direct-only",
+      "rationale": "Source-declared type EngLoopKit.Components.Overlay.OverlayArchive is a domain-free component per the architecture boundary, not a transition in the generated EngLoop model. The direct component contract is owned by tests/EngLoopKit.Tests/OverlayArchiveTests.cs, tests/EngLoopKit.Tests/OverlayCommandCoverageTests.cs, tests/EngLoopKit.Tests/OverlayCommandFailureTests.cs, tests/EngLoopKit.Tests/OverlayCommandPrivateTests.cs, tests/EngLoopKit.Tests/OverlayCommandTests.cs; every uncovered member/path remains listed and the 95% module gate still applies.",
       "reviewer": "Copilot source review",
       "testEvidence": [
         "tests/EngLoopKit.Tests/OverlayArchiveTests.cs",
@@ -129,6 +504,78 @@
       "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
     },
     {
+      "id": "c97b9f6cf1a11cf52fa5e7740a4bfab6e5af1cf84874d3f71f2fa141d5570851",
+      "pathSetSha256": "2f78a49d210b8767f6af42ec9895fefe856adadb2866c16e80ffd51fdc12f864",
+      "disposition": "reviewed-direct-only",
+      "rationale": "Git and tool transactions are independent of the in-memory delivery cursor. Disposable checkouts exercise both host layouts, literal paths, exact exclude restoration, staged and pushed changes, pack, unpack and late upgrade rollback.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/OverlayCommandTests.cs",
+        "tests/EngLoopKit.Tests/OverlayCommandPrivateTests.cs",
+        "tests/EngLoopKit.Tests/OverlayCommandCoverageTests.cs",
+        "tests/EngLoopKit.Tests/OverlayCommandFailureTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "c9952804cacbe48e944f025a7b2658e13a975a56d597e7b94cd18001fd6f36ad",
+      "pathSetSha256": "7f7fb122967124947aa996d7fec38080578b477f53d490262c4e64c0bc454546",
+      "disposition": "reviewed-direct-only",
+      "rationale": "Direct state tests supply stale product revisions and exercise repair-ID, own-gate and original-symptom checks. These values are not parameters of a generated stage action.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/EngineeringLoopTests.cs",
+        "tests/EngLoopKit.Tests/CoreNegativeContractTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "cffaa6467cb84bb8f406ec987770ff217965d0c0298745e55c2924395c032020",
+      "pathSetSha256": "0fd8118b501987e63d09ed6b761e1a094f6f20419d6badb200cd26bdd22bffbb",
+      "disposition": "reviewed-direct-only",
+      "rationale": "The remaining public State accessor is for external observations. The generated adapter invokes the actions directly; the facade test also inspects the resulting state.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/LoopFacadeTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "defb80472a702c686b58cd45763edd440c3c1d014ce1e0bc0c007e998312cd95",
+      "pathSetSha256": "41393dbdd2ad29a57baee68143b5ebd4e179d1c24d0494f258ccc329a0837abd",
+      "disposition": "reviewed-direct-only",
+      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/ReadinessGateTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/ReadinessGateTests.cs"
+      ],
+      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/evidence-and-readiness.md"
+    },
+    {
+      "id": "e00d3958ff40bfa6e483def07a5269fda36fb63ac652b98830599aeada2203ae",
+      "pathSetSha256": "547cbc1987fea1f79ebc37931208c90ed122b5758ca23eae6c93d7a139d96f77",
+      "disposition": "reviewed-direct-only",
+      "rationale": "The model supplies the outcome of evidence validation, not the file parser, proof JSON, Git or native SEK processes. Direct fixtures test the first PM, mitigation, overlapping reports, immutable routes, complaint retests, native 0.1.4 proof, checkpoint continuity and historical supplements.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs",
+        "tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
+      "id": "e0c41601c171758f13cda04a359115e7df08fa03290edd502a8711c06153713d",
+      "pathSetSha256": "ee02d929b9e2b6c6d97ddeb3a20391d3e5ec2c3e60605fa279ffb852a85575ed",
+      "disposition": "reviewed-direct-only",
+      "rationale": "CORD002 exercises all 1,129 transitions and the per-input demand guard. The remaining lines are external evidence, root/unknown command, revision and technical stabilization checks supplied directly to Evaluate, not missing workflow actions.",
+      "reviewer": "Copilot source review",
+      "testEvidence": [
+        "tests/EngLoopKit.Tests/EngineeringLoopTests.cs",
+        "tests/EngLoopKit.Tests/LoopFacadeTests.cs"
+      ],
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
+    },
+    {
       "id": "e66fa5e355af362db23476dfcbe1c4e7e77968aa8d4233c9efc4bcc5eebe1d34",
       "pathSetSha256": "192814aba5bed2d3ad98056c483cd2eb0ea2767a19fdad2198c3d7ad1b0d36bb",
       "disposition": "reviewed-direct-only",
@@ -140,201 +587,17 @@
       "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
     },
     {
-      "id": "e0c41601c171758f13cda04a359115e7df08fa03290edd502a8711c06153713d",
-      "pathSetSha256": "b749d7626eefda72838c2ecf4e429f1bb0628c33f86a2498e982f7dfad2d47c9",
+      "id": "e8cf714e6651236375ad1fb20c80f447f97a534d94ad66738a08fc45289b5818",
+      "pathSetSha256": "d59e34651071c20527ab880cd3e0b88cf1a3f60853946a91886c8b578b7ff219",
       "disposition": "reviewed-direct-only",
-      "rationale": "CORD002 covers 635/635 legal transitions and the required generated rejection classes; this group is the residual command/root/evidence-guard paths outside those transition witnesses. EngineeringLoopTests.cs owns the finite direct guard matrix. All member/path pairs remain explicit and the 95% module gate still applies.",
+      "rationale": "The generated suite supplies Loop actions, not CLI arguments, files or process outcomes. Direct CLI and installed-host tests exercise malformed handoffs, command roots, proof retries, reachability and measured readiness.",
       "reviewer": "Copilot source review",
       "testEvidence": [
-        "tests/EngLoopKit.Tests/LoopFacadeTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/engineering-loop.md"
-    },
-    {
-      "id": "2ec289fb34719067efab7c5214ccec835de4f8badfb69ede40030e33d2d6f30d",
-      "pathSetSha256": "d686b48cae207dbc749f99a2647135312af5df2387a80a0a46d963ea584051c5",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/LoopFacadeTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/LoopFacadeTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/engineering-loop.md"
-    },
-    {
-      "id": "67341979635e657b6241b509c10203af701b2c2e46971f045d91601e5a2ed216",
-      "pathSetSha256": "aee67da500cf70009e730b9e91dd37073b15cb009389d3eedb8a904c06f96bf5",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/EngineeringLoopTests.cs, tests/EngLoopKit.Tests/CoreNegativeContractTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/EngineeringLoopTests.cs",
-        "tests/EngLoopKit.Tests/CoreNegativeContractTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/engineering-loop.md"
-    },
-    {
-      "id": "c9952804cacbe48e944f025a7b2658e13a975a56d597e7b94cd18001fd6f36ad",
-      "pathSetSha256": "9f27f0460f5487853d0aa46b53c7b9d7438108026516d3b3c6e5ff11ae563ddf",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/EngineeringLoopTests.cs, tests/EngLoopKit.Tests/CoreNegativeContractTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/EngineeringLoopTests.cs",
-        "tests/EngLoopKit.Tests/CoreNegativeContractTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/engineering-loop.md"
-    },
-    {
-      "id": "446debb63792e0c8a6c7cdd5fcd14ce205483d2ff8c36db9e7f7bb36a4da5ef6",
-      "pathSetSha256": "2009a72c492b67936564839ae8c341efe2f3c909f4562f9acbab69b960c2bf21",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs, tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs, tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
-        "tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs",
-        "tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/evidence-and-readiness.md"
-    },
-    {
-      "id": "aaa9c567fe817a4f689c054dfd4918eb10af6f02afd3bb2f8a5db19c8f13bfbd",
-      "pathSetSha256": "313f4eb5e2fd52b5b5770090db98762ad7a24b024b9330059bec8957725041d8",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs, tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs, tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
-        "tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs",
-        "tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/evidence-and-readiness.md"
-    },
-    {
-      "id": "2448863cbc0a385fbbc1f0167c31d5821c3788493ad8d930a2aa04a4d8c54f10",
-      "pathSetSha256": "651a3521e203cf66599da4f8c299ebf8885c72483fee49aa89a54f480d6dc646",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs, tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs, tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
-        "tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs",
-        "tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/evidence-and-readiness.md"
-    },
-    {
-      "id": "8b2152828f238c7ac21836dd981152880ebf358f830338f2c1b2207e68b6e8b6",
-      "pathSetSha256": "90bcdcc0f7595acb74e8f1cdab0f17772ba31534c253aacba34e379f5e74616f",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs, tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs, tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
-        "tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs",
-        "tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/evidence-and-readiness.md"
-    },
-    {
-      "id": "5d9a1654e4a4867119245fae7bae435cae2095e26d7ee3a1285f50ee29ea550c",
-      "pathSetSha256": "9e60737aa524ab014778ec26be6ad8c9d01eda4df16001d00574e7d8b9529537",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs, tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs, tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
-        "tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs",
-        "tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/evidence-and-readiness.md"
-    },
-    {
-      "id": "b6f2bd1713b18bb7091d6c8838a0f2a4f6a9fc6990d0b346a39e48d8dd5d9e24",
-      "pathSetSha256": "859a3928d676a01036a9e3319eb88332cab1406cae5d059fbdac873aa5f07456",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs, tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs, tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
-        "tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs",
-        "tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/evidence-and-readiness.md"
-    },
-    {
-      "id": "2605595ab1a99b4b93e7088e242c768a28848402edc8cea69cd15e6978bab22e",
-      "pathSetSha256": "b873dd6ad3d88ae13c602f5e59f44a3dfe050f41633bb7b977b7f343d4d98315",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs, tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs, tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
-        "tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs",
-        "tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/evidence-and-readiness.md"
-    },
-    {
-      "id": "77f899a8334c1ab4eea4cf2670fb20b7c00914dec0966f6002949f08ca54f308",
-      "pathSetSha256": "b3033e1cc3113926aafee23becaa6e25008d15d28580008259b39ea1195dbd05",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs, tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs, tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
-        "tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs",
-        "tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/evidence-and-readiness.md"
-    },
-    {
-      "id": "9103abc03539a7441ce314d0a55dc02009020013e05c3beddf56a8e6d3e85ead",
-      "pathSetSha256": "9afd5acb3af581cbafda477544ab06b332f23d0fed1e756961e51ded4278da3d",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs, tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs, tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
-        "tests/EngLoopKit.Tests/EvidenceCurrencyTests.cs",
-        "tests/EngLoopKit.Tests/EvidenceRecordAndConfigTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/evidence-and-readiness.md"
-    },
-    {
-      "id": "13456c2ec734d8c9acf53bde8f8cc2c5a59916bf55c4389d6b8caaed0a6425cf",
-      "pathSetSha256": "eab2ca881c110965ec1b98b1d490dd0f503013c1eff4c874d1df2d3b3b36d4d1",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs, tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
-        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs"
-      ],
-      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
-    },
-    {
-      "id": "1ae036b10eee3ac1892736969801a2fc44651d6296beaf1c176b2a88966dd92e",
-      "pathSetSha256": "7977403a4208f668c44cd2c7b3a51de8fbf20f286852aa16222b3a34014afee2",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs, tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
-        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs"
-      ],
-      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
-    },
-    {
-      "id": "2fbab7d8428dbaac22ec3b24a93f4a8a7f6f737720acb8afeeaa8616a5797534",
-      "pathSetSha256": "978b5210e7ceebfaaccf5759cef122046f295bb2457937c56f3e1f155b108951",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs, tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/EvidenceAndLearningTests.cs",
-        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs"
+        "tests/EngLoopKit.Tests/ToolValidationCommandTests.cs",
+        "tests/EngLoopKit.Tests/ToolSurfaceFailureTests.cs",
+        "tests/EngLoopKit.Tests/InstalledCommandSurfaceTests.cs",
+        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs",
+        "tests/EngLoopKit.Tests/ReadinessGateTests.cs"
       ],
       "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
     },
@@ -351,680 +614,18 @@
       "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
     },
     {
-      "id": "cffaa6467cb84bb8f406ec987770ff217965d0c0298745e55c2924395c032020",
-      "pathSetSha256": "4900e2c443b02d15911d98e6f3f6fe4108dd95776fd667586aa07fd55440bae7",
-      "disposition": "reviewed-direct-only",
-      "rationale": "The generated model exercises Loop transition actions; the residual State observation is not consumed by generated action replay. LoopFacadeTests.cs owns the facade observation contract, while CORD002 covers the stateful transition boundary.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/LoopFacadeTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/engineering-loop.md"
-    },
-    {
-      "id": "6b1167d3c3b86a1fbebc014a6f4f009ebcff15ef5bd679aa106e08d58685d38a",
-      "pathSetSha256": "ea2df4417bae344b31baf7e47b53ce6f791861c47dbdea3e2e3fb29e370fd919",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/NumberingRegistryTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/NumberingRegistryTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "e00d3958ff40bfa6e483def07a5269fda36fb63ac652b98830599aeada2203ae",
-      "pathSetSha256": "409f80559801aa7966cc8c6fd95c6633c3f4acc7f1b0994a13dc5bc318e62595",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This evidence-policy/value type is outside the generated Loop transition sequence; MODEL002 explicitly assigns individual validator and provenance branches to direct tests. Direct evidence: tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs, tests/EngLoopKit.Tests/OperationsLearningHookTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs",
-        "tests/EngLoopKit.Tests/OperationsLearningHookTests.cs"
-      ],
-      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
-    },
-    {
-      "id": "33454ec241ddc2f771302bb5830da876f91c39f97220230be73b0c4c823348e6",
-      "pathSetSha256": "9f1fac71f870fdb2feda7dfce5eec5d13506f4bde0d916bd84bf981ec2255223",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This evidence-policy/value type is outside the generated Loop transition sequence; MODEL002 explicitly assigns individual validator and provenance branches to direct tests. Direct evidence: tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs, tests/EngLoopKit.Tests/OperationsLearningHookTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs",
-        "tests/EngLoopKit.Tests/OperationsLearningHookTests.cs"
-      ],
-      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
-    },
-    {
-      "id": "4e34f7232d8c1d400675e5837161369362773bc533556783126f7651b88b134a",
-      "pathSetSha256": "c087f263614987084381a4079a7e9b5e7fbfaec8ed5e0f8ddf6a3db9ab93e3bb",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This evidence-policy/value type is outside the generated Loop transition sequence; MODEL002 explicitly assigns individual validator and provenance branches to direct tests. Direct evidence: tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs, tests/EngLoopKit.Tests/OperationsLearningHookTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs",
-        "tests/EngLoopKit.Tests/OperationsLearningHookTests.cs"
-      ],
-      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
-    },
-    {
-      "id": "5c0930785efd098b30e01ddeb8360423a66846e543624ee1b4530318bf88d814",
-      "pathSetSha256": "54e87961d04fde63c41028e0bcdd7cfa89a5af24a09b05e190bcc5c428c704a9",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This evidence-policy/value type is outside the generated Loop transition sequence; MODEL002 explicitly assigns individual validator and provenance branches to direct tests. Direct evidence: tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs, tests/EngLoopKit.Tests/OperationsLearningHookTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs",
-        "tests/EngLoopKit.Tests/OperationsLearningHookTests.cs"
-      ],
-      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
-    },
-    {
-      "id": "9a2d7ba7976d5323536d6426bc388a2bd98a0ebd64e3042bd547066413079244",
-      "pathSetSha256": "37cae3144968c8bb1427489698e0f9dfbf14d4d2fdf6b714931af37e52957405",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This evidence-policy/value type is outside the generated Loop transition sequence; MODEL002 explicitly assigns individual validator and provenance branches to direct tests. Direct evidence: tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs, tests/EngLoopKit.Tests/OperationsLearningHookTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs",
-        "tests/EngLoopKit.Tests/OperationsLearningHookTests.cs"
-      ],
-      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
-    },
-    {
-      "id": "767ea5e79debcbbbd393afe656910bf60767146064f18a015c25054115ea7b2f",
-      "pathSetSha256": "d98c9da0d7cf1473fc446f5e23c79b4dc634bb19add2f565c098efb8f4bfa9ec",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This evidence-policy/value type is outside the generated Loop transition sequence; MODEL002 explicitly assigns individual validator and provenance branches to direct tests. Direct evidence: tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs, tests/EngLoopKit.Tests/OperationsLearningHookTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs",
-        "tests/EngLoopKit.Tests/OperationsLearningHookTests.cs"
-      ],
-      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
-    },
-    {
-      "id": "a306179f5e857734a0871a56af19a09d91fc34fc8763729ed405b959bf72a557",
-      "pathSetSha256": "4fcff6f492f7414c430d374a1017142f26acdabf3d3203dbd9f4e680e78477bb",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This evidence-policy/value type is outside the generated Loop transition sequence; MODEL002 explicitly assigns individual validator and provenance branches to direct tests. Direct evidence: tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs, tests/EngLoopKit.Tests/OperationsLearningHookTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs",
-        "tests/EngLoopKit.Tests/OperationsLearningHookTests.cs"
-      ],
-      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
-    },
-    {
-      "id": "277900f1a8b1a73b558be7fe1011f462fb70f11224dc44c614982403ad19773f",
-      "pathSetSha256": "eed908c34de67eb3d48fedafc8f82d96629c13fd7d177a4dd8c5446ef38f79b4",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This evidence-policy/value type is outside the generated Loop transition sequence; MODEL002 explicitly assigns individual validator and provenance branches to direct tests. Direct evidence: tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs, tests/EngLoopKit.Tests/OperationsLearningHookTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/OperationsLearningPolicyTests.cs",
-        "tests/EngLoopKit.Tests/OperationsLearningHookTests.cs"
-      ],
-      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
-    },
-    {
-      "id": "8df4ac05e12ac96b5461f5d02a28d47c7e7ab7c1bc13d3a03871b2c8fff3ec93",
-      "pathSetSha256": "f97e219197dd93516e19220821f2394ea5f2578eaf0aae69946ae3ab5ce14e9e",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/ReadinessGateTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/ReadinessGateTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/evidence-and-readiness.md"
-    },
-    {
-      "id": "defb80472a702c686b58cd45763edd440c3c1d014ce1e0bc0c007e998312cd95",
-      "pathSetSha256": "41393dbdd2ad29a57baee68143b5ebd4e179d1c24d0494f258ccc329a0837abd",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/ReadinessGateTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/ReadinessGateTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/evidence-and-readiness.md"
-    },
-    {
-      "id": "6a3d873a9da13ca0befd1a1d11f4cb6eb80b8036b01b7ad5bdf5e5b03012ee88",
-      "pathSetSha256": "224115ad8b4a456f3a5f8606ca2f893d2e14e7e059f09331e235b4b575db189a",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This configuration/evidence/value helper is outside the modeled Loop transition sequence; MODEL002 and the readiness contract keep those contracts in direct tests. Direct evidence: tests/EngLoopKit.Tests/ReadinessGateTests.cs; all member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/ReadinessGateTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/evidence-and-readiness.md"
-    },
-    {
-      "id": "4e3ee9092b495fba3279a801b7deac0e19e87595a547f200ae13733953c4b112",
-      "pathSetSha256": "d71266d3e20f109a4a2bc4fa971e26c342d61e5909cc012064ffae14cf0facf1",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "a91045515570282b6c13cbc0038b1c77172730a33a243672df35bdcee8dc5cde",
-      "pathSetSha256": "da626df3df74483ff3b005283991f8f89387808a45ec4265b3115dc2e6e5ae61",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "52d3cb2b8206c8b8de7e8d6c50db29a24ee8717d162fda3cc2be618bf3817b58",
-      "pathSetSha256": "12eeba3628321911d43ff5dec58be76044d26dfda06fcc8264ca06997df7ef48",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "0db9501a3f174af349bf8a3f39f861348bfdb8b48ad88472548ac97f0c5aeb4d",
-      "pathSetSha256": "ac761108f4f478fc6cafb61c5203d00ac4cc3c5a72b922ebabd5dd0afd0c631c",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "26cc784417f3a98149e755cc1ff2a46eab722d04d8efd2a14543852dc1dddb68",
-      "pathSetSha256": "9856caa2ccc2fc861aa1582b028d9e79668e38121bfdee9e1ee32a0f20a09fb0",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "e375d8f09ecc056f1acb2245098c5712fb2214da2b9ab84000d4fd60d34c3c88",
-      "pathSetSha256": "9ca919b66748881c161823f7a06e4109e6c564ca61224608708767d9c7d9eb6b",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "ff94d3de00e09ddf8778341c8e40231434d979b42c6aefc32fdeeee94be7ed4c",
-      "pathSetSha256": "36be7225f936d66d7b65a4f5a7ba47368c545ce9c3406319a3651bc412f50515",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "2365169d9c0db323f09ec1826216d31ad1cd537ac1e0b9614a881043383ed1a2",
-      "pathSetSha256": "bc0e6b483959e2d6357d65e437a3014db33c05f9849cea7caba23fdbf3e669b3",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "f990512b919537dc82b44969a82e216f7c6dcca7eb1e3ec7ab7b69e5d5ad59d3",
-      "pathSetSha256": "7e5a52d6b3858da4f759c7b9dfc4f9748c164375fc62d2d470175cbb8288cb35",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "abe320984eb92c7212d3d621a4a0090d44300fad212ea5d2a49cf2f968682a9b",
-      "pathSetSha256": "c02473ba8cb33ee0af5d97f8ddf57afe8b85cb0030d7d0c039856225b29f42c7",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "39a24acacf54f891ede97afdc36da779be8b7a75c8c8cca9d3198a112dc109a8",
-      "pathSetSha256": "5c7d925f9570525f03c407b0535a58d9cfe0863e5fccd1e0447d9da6cee8c72f",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "099ad8cbcaef0c08ba7bd7180d8f0b55236555179263a949949d638fed5b0e38",
-      "pathSetSha256": "b1305a39e46051a06442e786ab1d2f74d0c596169a33c5b7110846954b15361c",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "7dab1d8d4f4976ba4caa0ef4e6334c9709580fe5c50111bc5bb2286755b7a017",
-      "pathSetSha256": "9e005323f80d389988b0509031875752a3ef26d3868fddc3d0692d894b4fd783",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "777eb428226748bd1768fff47aaf09b38b12d5058f70423515943fc02fe90ea6",
-      "pathSetSha256": "34b9aec887a1e5c6598d92ef48b0a3d43ec8cf6850b9ffed36b2d1df17313058",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewCampaignTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "bc023843eb23a93ca7054ff93fa5e5371e5876da3a2b94af544448a056f1ac93",
-      "pathSetSha256": "c954a2fbc53f6d7dc01bedd91fbb338db5285d7718f837febcf791f52efc2465",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewResponseTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewResponseTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "c8d3d3e2673cd94cb652fc932850ab63570a10cbdd9c28be80d5cead1221a94c",
-      "pathSetSha256": "25496ace529ddccd85471b9c2ff00232b0022d9ed1a6e623165be1522518a49e",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewResponseTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewResponseTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "0eca6033ff1148a8764e1bd057ceb67d4bb5859d5975c0d67be6fdcc5859d1a1",
-      "pathSetSha256": "6f868b0a15e836851811b56f2e51505f35196b2c4096d335c2cccf76d8f3786d",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewResponseTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewResponseTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "835a8e06c7ed19c5f7b62d9032819263462c13caaaa0e8bf4cbd7d618055a215",
-      "pathSetSha256": "82320a6fc9943d9215169fc9bdef81f4d79859e3f46ded72e0904a89871b4ac0",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewResponseTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewResponseTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "a20d6b16068ec95b5917cc8e922c9bc8d259af4ec38303b642ae6e6969de8580",
-      "pathSetSha256": "7ac450a85245b3d8bfbf284cd0e6e4c3161724618bab68a1cd58046dbbf292b6",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewResponseTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewResponseTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "2b5dd52a1d533e77e765620d39b720ab84db793c5d89aca63236e30d40a4d251",
-      "pathSetSha256": "ed2d6672be7acc48c1ed66c99e3c38e65e2869793a627f9d0066cf45abd7d9eb",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewResponseTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewResponseTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "8c84533d8fd6cdbc92ebd3c6a1a99fa5429faeff935687988cd174ee7240982c",
-      "pathSetSha256": "1ccaca8ecf04abb8520d8d435d7aa9536d2b62ba5830b48eb02ac6a00cc21922",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewResponseTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewResponseTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "82f670547f494f68a8cc22d5f23da9ec7a4cffade900be9d8723c71ca639aac2",
-      "pathSetSha256": "8841971ad79f57b41b65a951f519a45115721f41695f519504eb4d09b1fe4ca0",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewResponseTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewResponseTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "a45af6ce6477a94490c5cd2d3f10f1e1d335b1646047c50b47e978fd829d88d7",
-      "pathSetSha256": "65ca85d3302dc52665b4b3ce64dfb0210f5962c4545c986d4fd9c06dc47faa5c",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewResponseTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewResponseTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "3bdeb5de47bb86576610ad9125a968c9341a81eeb91a849b135dbc3ac6984d7d",
-      "pathSetSha256": "0144b81918db3516be45e87060a591dd25e4ef8872f2b4bb6f9bd8b3fa15aa67",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewResponseTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewResponseTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "f79599d57edcc672ad84f3595a8aea31c06f4edccc29cc90cc9ff5ef23e5be5c",
-      "pathSetSha256": "8b8d4875e1ec4d19a5a1186c707602f2c8699b858e871c4dee5ccdac888eead2",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/CodeReviewResponseTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/CodeReviewResponseTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "cd96399083a47d070d8c631e4168159f3aa285b260303a7c0398e4236bdeacd7",
-      "pathSetSha256": "d2f69c9df5f2c1c18164302fe76f6b89f1a46f76b02611f654b7aee61f4eee34",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/OperationsLearningHookTests.cs, tests/EngLoopKit.Tests/TokenEfficiencyHookTests.cs, tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/OperationsLearningHookTests.cs",
-        "tests/EngLoopKit.Tests/TokenEfficiencyHookTests.cs",
-        "tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs"
-      ],
-      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
-    },
-    {
-      "id": "a0280e71685453c9325e0368fcfa9ce086dc4dbc7f25ae527c7e55259c7675f7",
-      "pathSetSha256": "4c4b7e9e6a34a229acae1622d1b23ef9c9a2c19a2c6ff4c574dac979aae9c1d2",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/OperationsLearningHookTests.cs, tests/EngLoopKit.Tests/TokenEfficiencyHookTests.cs, tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/OperationsLearningHookTests.cs",
-        "tests/EngLoopKit.Tests/TokenEfficiencyHookTests.cs",
-        "tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs"
-      ],
-      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
-    },
-    {
-      "id": "6c7596583932c3dff8dd65f3c336a83e0af23a92af241b9de08ec9faea703992",
-      "pathSetSha256": "7888a72798febb53ec7a3819e024b1d18092b16e7b0ab9264a9a49f66513942e",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/OperationsLearningHookTests.cs, tests/EngLoopKit.Tests/TokenEfficiencyHookTests.cs, tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/OperationsLearningHookTests.cs",
-        "tests/EngLoopKit.Tests/TokenEfficiencyHookTests.cs",
-        "tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs"
-      ],
-      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
-    },
-    {
-      "id": "3b51a556b2383717f7a8af32983ce116a59a1e4b46188c21b79b7fde9b01ccb2",
-      "pathSetSha256": "fd9a01c2537ebc81bab6d1009f92a445399ccff186172b0b043172949108e0cc",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/OperationsLearningHookTests.cs, tests/EngLoopKit.Tests/TokenEfficiencyHookTests.cs, tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/OperationsLearningHookTests.cs",
-        "tests/EngLoopKit.Tests/TokenEfficiencyHookTests.cs",
-        "tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs"
-      ],
-      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
-    },
-    {
-      "id": "58583e21a048c1403fb9ef25a098cb2e8209738e1ba98a51dc5fce272ffb9ba0",
-      "pathSetSha256": "827f880338e49b090a46c383b5e82e48d7c24f22b8c2ecfe5a9a94f3374bb9d3",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/OperationsLearningHookTests.cs, tests/EngLoopKit.Tests/TokenEfficiencyHookTests.cs, tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/OperationsLearningHookTests.cs",
-        "tests/EngLoopKit.Tests/TokenEfficiencyHookTests.cs",
-        "tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs"
-      ],
-      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
-    },
-    {
-      "id": "97b8fd44d5cd108f2299051fc9356f20c91de000ce0b4308b8a7a969c76df760",
-      "pathSetSha256": "18b10d56330f596cfd746ab808cb1a91925c166ae13902405908ceda881eab82",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/OperationsLearningHookTests.cs, tests/EngLoopKit.Tests/TokenEfficiencyHookTests.cs, tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/OperationsLearningHookTests.cs",
-        "tests/EngLoopKit.Tests/TokenEfficiencyHookTests.cs",
-        "tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs"
-      ],
-      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
-    },
-    {
-      "id": "782a19cc8390d979b13366161e8952f13fd0ad801fcb84f8f59196ab59bd4e02",
-      "pathSetSha256": "896113e18d6935503f259254ed02a0659971ce5e4ea0dfa8eb7c4aa200f1cbcc",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/OperationsLearningHookTests.cs, tests/EngLoopKit.Tests/TokenEfficiencyHookTests.cs, tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/OperationsLearningHookTests.cs",
-        "tests/EngLoopKit.Tests/TokenEfficiencyHookTests.cs",
-        "tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs"
-      ],
-      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
-    },
-    {
-      "id": "357112e91f363a46a4085fae7d6c1deabd897ebda37c1926bd66c750e8e4ed68",
-      "pathSetSha256": "c98218a153e4e2a99c54828fbe059401f50672e9e76b58525685ffeed58afcdb",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/OperationsLearningHookTests.cs, tests/EngLoopKit.Tests/TokenEfficiencyHookTests.cs, tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/OperationsLearningHookTests.cs",
-        "tests/EngLoopKit.Tests/TokenEfficiencyHookTests.cs",
-        "tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs"
-      ],
-      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
-    },
-    {
-      "id": "78f7212172a3a71ca53df3a77634f62e7b8155a43fd705c533234c17f13513d5",
-      "pathSetSha256": "a5b688a6037e6c3f0b4fb8c01964bf54ee41314a17f0a9b98e2e09be1744e568",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/OperationsLearningHookTests.cs, tests/EngLoopKit.Tests/TokenEfficiencyHookTests.cs, tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/OperationsLearningHookTests.cs",
-        "tests/EngLoopKit.Tests/TokenEfficiencyHookTests.cs",
-        "tests/EngLoopKit.Tests/PrivateGuardCoverageTests.cs"
-      ],
-      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
-    },
-    {
-      "id": "92a83771205e37c54b4b0d1aa3dc5f292417684b467f494bb5c11073caa24752",
-      "pathSetSha256": "9f7d0b458fb72d7825c2f55d13dace0e37cfcc79adc4fcfc1b797bf2914de681",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/OverlayCommandCoverageTests.cs, tests/EngLoopKit.Tests/OverlayCommandFailureTests.cs, tests/EngLoopKit.Tests/OverlayCommandPrivateTests.cs, tests/EngLoopKit.Tests/OverlayCommandTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/OverlayCommandCoverageTests.cs",
-        "tests/EngLoopKit.Tests/OverlayCommandFailureTests.cs",
-        "tests/EngLoopKit.Tests/OverlayCommandPrivateTests.cs",
-        "tests/EngLoopKit.Tests/OverlayCommandTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
       "id": "fbc5c5d39f1008db76f83285e37aa7e5731626c33b06e9d4ed56de6cdd7ba85d",
-      "pathSetSha256": "a5f07a3619fe2f1f3e693d3a868aa62e07ea8a8c46cdc91e05962b126d412a20",
+      "pathSetSha256": "9feeca06ed3922ece0349adcbb71a7559cfa689d9e13c7e8daada4d0a3141324",
       "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/OverlayCommandCoverageTests.cs, tests/EngLoopKit.Tests/OverlayCommandFailureTests.cs, tests/EngLoopKit.Tests/OverlayCommandPrivateTests.cs, tests/EngLoopKit.Tests/OverlayCommandTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
+      "rationale": "Git and tool transactions are independent of the in-memory delivery cursor. Disposable checkouts exercise both host layouts, literal paths, exact exclude restoration, staged and pushed changes, pack, unpack and late upgrade rollback.",
       "reviewer": "Copilot source review",
       "testEvidence": [
-        "tests/EngLoopKit.Tests/OverlayCommandCoverageTests.cs",
-        "tests/EngLoopKit.Tests/OverlayCommandFailureTests.cs",
+        "tests/EngLoopKit.Tests/OverlayCommandTests.cs",
         "tests/EngLoopKit.Tests/OverlayCommandPrivateTests.cs",
-        "tests/EngLoopKit.Tests/OverlayCommandTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "0691708800bad455b9da9f9bd8c0346a5cc4d2c8e4d528f256aa1a837596aef5",
-      "pathSetSha256": "3a522036940fcc7be28c0965e76065452983ae11095c6cda707214fc28ebeb95",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/OverlayCommandCoverageTests.cs, tests/EngLoopKit.Tests/OverlayCommandFailureTests.cs, tests/EngLoopKit.Tests/OverlayCommandPrivateTests.cs, tests/EngLoopKit.Tests/OverlayCommandTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
         "tests/EngLoopKit.Tests/OverlayCommandCoverageTests.cs",
-        "tests/EngLoopKit.Tests/OverlayCommandFailureTests.cs",
-        "tests/EngLoopKit.Tests/OverlayCommandPrivateTests.cs",
-        "tests/EngLoopKit.Tests/OverlayCommandTests.cs"
+        "tests/EngLoopKit.Tests/OverlayCommandFailureTests.cs"
       ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "844d120e6121ad4bdf82529e218cb771f032583a453beb6f41280852c8364df6",
-      "pathSetSha256": "9177f44cf9dac3cfd9c439d618eef50932f711e1bd794ada9baf85fcb54f715e",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/OverlayCommandCoverageTests.cs, tests/EngLoopKit.Tests/OverlayCommandFailureTests.cs, tests/EngLoopKit.Tests/OverlayCommandPrivateTests.cs, tests/EngLoopKit.Tests/OverlayCommandTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/OverlayCommandCoverageTests.cs",
-        "tests/EngLoopKit.Tests/OverlayCommandFailureTests.cs",
-        "tests/EngLoopKit.Tests/OverlayCommandPrivateTests.cs",
-        "tests/EngLoopKit.Tests/OverlayCommandTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "c97b9f6cf1a11cf52fa5e7740a4bfab6e5af1cf84874d3f71f2fa141d5570851",
-      "pathSetSha256": "fcc4cb7eec06944c445dc18c12fc59740153c438a0086d368696f28ced10f4ad",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/OverlayCommandCoverageTests.cs, tests/EngLoopKit.Tests/OverlayCommandFailureTests.cs, tests/EngLoopKit.Tests/OverlayCommandPrivateTests.cs, tests/EngLoopKit.Tests/OverlayCommandTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/OverlayCommandCoverageTests.cs",
-        "tests/EngLoopKit.Tests/OverlayCommandFailureTests.cs",
-        "tests/EngLoopKit.Tests/OverlayCommandPrivateTests.cs",
-        "tests/EngLoopKit.Tests/OverlayCommandTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/plan.md"
-    },
-    {
-      "id": "150d931a5fe92f21fa9bf27abd7fa3f3eb23373fd2e843fc629902eb8a313cbc",
-      "pathSetSha256": "77f99df223a771db2f9ea63e335118ef1b43cb7d005eb439be1c8c1e6ca7f0d2",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/ToolValidationCommandTests.cs, tests/EngLoopKit.Tests/ToolSurfaceFailureTests.cs, tests/EngLoopKit.Tests/InstallationValidationTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/ToolValidationCommandTests.cs",
-        "tests/EngLoopKit.Tests/ToolSurfaceFailureTests.cs",
-        "tests/EngLoopKit.Tests/InstallationValidationTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/evidence-and-readiness.md"
-    },
-    {
-      "id": "80900521e9bec9bc5e4f61461e193553819faa350593b31e823132cc182dd3e2",
-      "pathSetSha256": "6fed8c95908d39f1311d58365566f9e16af8f3f2b02f933f67474f1d07f79d83",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/RefactorProfileCommandTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/RefactorProfileCommandTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/engineering-loop.md"
-    },
-    {
-      "id": "4dc44e1673bbe68ba4aa00c12acc921168e61e77b04432af177c1e48bb084ccd",
-      "pathSetSha256": "2134c911752b0fb2ab95a827490a2884ed76677a6a77b1523506f10a875da1f7",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/RefactorProfileCommandTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/RefactorProfileCommandTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/engineering-loop.md"
-    },
-    {
-      "id": "9f46aac56a77e772008b1aa501b6d53940c0f1c5661137f198ad14529116ceab",
-      "pathSetSha256": "96f88bd4cbfb0e34f348ba85f8c7ddef4b57693ebf84d47b10d44fa20e8e54d1",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/ToolValidationCommandTests.cs, tests/EngLoopKit.Tests/ToolSurfaceFailureTests.cs, tests/EngLoopKit.Tests/ReadinessGateTests.cs, tests/EngLoopKit.Tests/OperationsLearningHookTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/ToolValidationCommandTests.cs",
-        "tests/EngLoopKit.Tests/ToolSurfaceFailureTests.cs",
-        "tests/EngLoopKit.Tests/ReadinessGateTests.cs",
-        "tests/EngLoopKit.Tests/OperationsLearningHookTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/evidence-and-readiness.md"
-    },
-    {
-      "id": "e8cf714e6651236375ad1fb20c80f447f97a534d94ad66738a08fc45289b5818",
-      "pathSetSha256": "cdf546f3a66d385f2d11d2c593ced1c27f1b51136c7b1974172ef7b6b0e10189",
-      "disposition": "reviewed-direct-only",
-      "rationale": "This ELK tool/host/adapter type is outside the real Core.Loop behavior binding selected by CORD002; its direct workflow contract is owned by tests/EngLoopKit.Tests/ToolValidationCommandTests.cs, tests/EngLoopKit.Tests/ToolSurfaceFailureTests.cs, tests/EngLoopKit.Tests/ReadinessGateTests.cs, tests/EngLoopKit.Tests/OperationsLearningHookTests.cs. All member/path pairs remain explicit and the 95% module gate still applies.",
-      "reviewer": "Copilot source review",
-      "testEvidence": [
-        "tests/EngLoopKit.Tests/ToolValidationCommandTests.cs",
-        "tests/EngLoopKit.Tests/ToolSurfaceFailureTests.cs",
-        "tests/EngLoopKit.Tests/ReadinessGateTests.cs",
-        "tests/EngLoopKit.Tests/OperationsLearningHookTests.cs"
-      ],
-      "authorityPath": "specs/SPEC001-ordered-engloop-v2/contracts/evidence-and-readiness.md"
+      "authorityPath": ".engloop/models/MODEL002_operations-learning-gates.md"
     }
   ]
 }

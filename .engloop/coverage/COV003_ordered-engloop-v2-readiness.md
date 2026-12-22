@@ -1,11 +1,11 @@
 # COV003 Ordered EngLoop v2 Readiness
 
-- Captured: 2026-12-22T18:43:46.5932415Z
-- Verdict: NOT READY
+- Captured: 2026-12-22T23:15:35.9668651Z
+- Verdict: PASS
 - Functional generated suite: True
 - Direct/property suite: True
 - Architecture/installation validators: True
-- Cobertura report: .engloop\out\readiness-coverage\overlay\67319648-7577-4335-8485-f2ce484dbb88\coverage.cobertura.xml
+- Cobertura report: .engloop\out\readiness-coverage\overlay\f2242e7e-b2d8-4cb3-ad9f-27322f9b494b\coverage.cobertura.xml
 
 ## Readiness inventory
 
@@ -14,10 +14,10 @@
 | components.numbering | EngLoopKit.Components.Numbering | 100% | 100% | True | True | True | True |
 | components.statemachine | EngLoopKit.Components.StateMachine | 100% | 100% | True | True | True | True |
 | components.documentvalidation | EngLoopKit.Components.DocumentValidation | 97.14% | 96.87% | True | True | True | True |
-| components.overlay | EngLoopKit.Components.Overlay | 98.28% | 95.13% | True | True | True | True |
-| core | EngLoopKit.Core | 98.39% | 92.65% | True | True | True | False |
-| tool | engloopkit | 95.76% | 88.64% | True | True | True | False |
+| components.overlay | EngLoopKit.Components.Overlay | 100% | 97.91% | True | True | True | True |
+| core | EngLoopKit.Core | 98.69% | 96.04% | True | True | True | True |
+| tool | engloopkit | 98.44% | 96.02% | True | True | True | True |
 
-## Blockers
-- branch-coverage-below-threshold:core:92.65000000000001012523398458
-- branch-coverage-below-threshold:tool:88.63999999999999657163129996
+## Readiness Gate verdict
+
+- [x] **PASS**
