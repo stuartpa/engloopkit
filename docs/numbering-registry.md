@@ -18,7 +18,7 @@ parent artifact and are tracked there.
 | `CORD` | `CORD000` | Bounded exploration records. |
 | `COV` | `COV000` | Functional/readiness validation evidence. |
 | `IN` | `IN000` | Actual incidents only. |
-| `PM` | `PM000` | Selected stabilized incident-set postmortems. |
+| `PM` | `PM000` | Selected incident-set postmortems; analysis may start before mitigation. |
 | `REFACT` | `REFACT000` | Stewardship refactor decisions or no-work records. |
 | `DEADCODE` | `DEADCODE000` | High-certainty dead-code proposals and user decisions. |
 | `HAPPY` | `HAPPY000` | Moments when things worked wonderfully and the readily available context worth remembering. |

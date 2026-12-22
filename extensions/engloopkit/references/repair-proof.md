@@ -23,15 +23,11 @@ The descriptor's exact shape is:
    "executableGateDigest": "<unchanged primary vector digest>",
    "declaredInputs": {"<repo-relative input file>": "<sha256>"},
    "toolIdentities": [{
-      "command": "sek", "packageId": "specexplorerkit.tool", "version": "<numeric x.y.z>",
+      "command": "sek", "packageId": "specexplorerkit.tool", "version": "0.1.4",
       "manifestPath": ".config/dotnet-tools.json", "manifestSha256": "<sha256>",
       "packagePath": "<repo-relative nupkg>", "packageSha256": "<sha256>",
       "assemblyPath": "<absolute installed native-tool assembly>", "assemblySha256": "<sha256>"
    }],
-   "sekVersionSupplement": {
-      "priorVersion": "0.1.3", "version": "<same numeric x.y.z>",
-      "postmortemSha256": "<accepted PM hash>", "routeSha256": "<original route hash>"
-   },
    "phases": [{
       "id": "conformance",
       "executable": ["dotnet", "tool", "run", "sek", "test", "<machine>", "--project", "<project>", "--report", "<report>"],
@@ -48,8 +44,10 @@ The descriptor's exact shape is:
 }
 ```
 
-`sekVersionSupplement` is required for a relevant repair using a different numeric
-local SEK version; it does not relax the historical PM/route `0.1.3` requirement.
+Current 0.1.4 PMs use the descriptor above without a version supplement. Only
+when replaying a historical 0.1.3 PM and route on 0.1.4, include the additional
+top-level field `sekVersionSupplement` with `priorVersion: "0.1.3"`, `version:
+"0.1.4"` and the same `postmortemSha256` and `routeSha256` as the descriptor.
 Package metadata, native manifest, assembly version/hash, and installed package bytes
 must agree. Passing a supplement authorizes this explicit version binding, not a PM
 rewrite or global tool upgrade. Phases without reports can carry bounded preparation
@@ -59,5 +57,5 @@ Report files are removed before fresh execution, so stale PASS files cannot subs
 for a command producing evidence. Reuse requires exact HEAD, content-sensitive status,
 index, descriptor, declared inputs, tool identities, and checkpoint/output/report hashes.
 Strict receipts and close records must both carry `proofContractPath` and
-`proofContractSha256`; closure revalidates all evidence. No readiness, release, rollout,
-or conservation gate is waived by structured local proof.
+`proofContractSha256`; closure revalidates all evidence and requires a verified
+complaint retest. Readiness, release and rollout are separate claims.

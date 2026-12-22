@@ -429,13 +429,7 @@ public static class ValidationCommands
             try
             {
                 checkpoint = OperationsLearningPolicy.ReadRepairProofJson(checkpointPath);
-                checkpointValid = checkpoint.GetProperty("schemaVersion").GetString() == "1.0"
-                    && checkpoint.GetProperty("artifactType").GetString() == "repair-proof-phase-checkpoint"
-                    && checkpoint.GetProperty("inputIdentity").GetString() == inputIdentity
-                    && checkpoint.GetProperty("id").GetString() == id
-                    && checkpoint.GetProperty("executableDigest").GetString() == OperationsLearningPolicy.ComputeArgumentVectorDigest(phase.GetProperty("executable").EnumerateArray().Select(item => item.GetString()!).ToArray())
-                    && checkpoint.GetProperty("completed").ValueKind == JsonValueKind.True
-                    && checkpoint.GetProperty("exitCode").GetInt32() == 0;
+                checkpointValid = OperationsLearningPolicy.IsCurrentProofCheckpoint(checkpoint, phase, inputIdentity);
                 foreach (var artifact in checkpoint.GetProperty("artifactDigests").EnumerateObject())
                     checkpointValid &= OperationsLearningPolicy.Sha256(OperationsLearningPolicy.ResolveRepairProofFile(root, artifact.Name)) == artifact.Value.GetString();
                 foreach (var report in phase.GetProperty("reportPaths").EnumerateArray())
@@ -444,7 +438,11 @@ public static class ValidationCommands
                 foreach (var output in outputs.Concat(new[] { stdoutRelative, stderrRelative }))
                     checkpointValid &= checkpoint.GetProperty("artifactDigests").TryGetProperty(output, out _);
             }
-            catch (Exception ex) when (ex is InvalidOperationException or IOException or JsonException or KeyNotFoundException) { checkpointValid = false; }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException or JsonException or KeyNotFoundException or FormatException)
+            {
+                Console.Error.WriteLine($"repair-proof-checkpoint-invalid:{id}:{ex.Message}");
+                checkpointValid = false;
+            }
         }
         if (!checkpointValid)
         {

@@ -29,6 +29,72 @@ public sealed class InstalledCommandSurfaceTests : IDisposable
         AssertBothPass();
     }
 
+    [Fact]
+    public void MatchingSourceAndRenderedAgent_cannotBothReintroduceProgressionGuards()
+    {
+        CopySurface(InstalledCommands);
+        const string incident = "speckit.engloop.20-incident";
+        const string pm = "speckit.engloop.21-postmortem";
+        var source = FullPath($"{InstalledCommands}/{incident}.md");
+        var agent = FullPath($".github/agents/{incident}.agent.md");
+        var original = File.ReadAllText(source).ReplaceLineEndings("\n");
+        var prefix = original[..original.IndexOf("handoffs:", StringComparison.Ordinal)];
+        void Reject(string text, string reason)
+        {
+            File.WriteAllText(source, text);
+            File.WriteAllText(agent, text);
+            AssertFailure(Capture(() => ValidationCommands.ValidateAgentSurfaces(["--root", _root])), reason);
+        }
+
+        foreach (var restriction in new[] { "tools: [read]", "agents: []" })
+            Reject(prefix + restriction + "\n---\n", "forbidden-agent-allowlist");
+        Reject(prefix + "---\n", "wrong-handoff-targets");
+        Reject(prefix + "handoffs: invalid\n---\n", "invalid-handoff-shape");
+        foreach (var invalid in new[] { "- missing", "- label: Missing", "- agent: ''" })
+            Reject(prefix + $"handoffs:\n  {invalid}\n---\n", "invalid-handoff-shape");
+        Reject(original.Replace("send: true", "send: false"), "invalid-handoff-send");
+        Reject(original.Replace("send: true", ""), "invalid-handoff-send");
+        Reject(original.Replace("send: true", "send: null"), "invalid-handoff-send");
+        Reject(original.Replace("send: true", "model: hidden\n    send: true"), "forbidden-handoff-model");
+        Reject(original.Replace(pm, "speckit.engloop.22-repair").Replace("send: true", "send: false"), "wrong-handoff-targets");
+        File.WriteAllText(source, original);
+        File.WriteAllText(agent, original);
+        File.WriteAllText(FullPath($".github/prompts/{incident}.prompt.md"), "---\ndescription: no agent\n---\n");
+        AssertFailure(Capture(() => ValidationCommands.ValidateAgentSurfaces(["--root", _root])), "wrong-prompt-agent");
+    }
+
+    [Fact]
+    public void ReadinessHandoffs_cannotBeReplacedByAnAutomaticOperationsLane()
+    {
+        CopySurface(InstalledCommands);
+        const string id = "speckit.engloop.08-unittest";
+        var source = FullPath($"{InstalledCommands}/{id}.md");
+        var agent = FullPath($".github/agents/{id}.agent.md");
+        var original = File.ReadAllText(source);
+        foreach (var target in new[] { "20-incident", "40-refactor-plan", "41-deadcode", "42-learnings-pyramid" })
+        {
+            var redirected = original.Replace("agent: speckit.engloop.09-debugger-walk-thru", $"agent: speckit.engloop.{target}");
+            File.WriteAllText(source, redirected);
+            File.WriteAllText(agent, redirected);
+            AssertFailure(Capture(() => ValidationCommands.ValidateAgentSurfaces(["--root", _root])), "forbidden-stage08-edge");
+        }
+    }
+
+    [Theory]
+    [InlineData("user-invocable: true", "")]
+    [InlineData("user-invocable: true", "user-invocable: maybe")]
+    [InlineData("disable-model-invocation: true", "")]
+    [InlineData("disable-model-invocation: true", "disable-model-invocation: maybe")]
+    [InlineData("disable-model-invocation: true", "disable-model-invocation: false")]
+    public void SelectedAgents_requireExplicitUnambiguousInvocationPolicy(string original, string changed)
+    {
+        CopySurface(InstalledCommands);
+        var file = FullPath($"{InstalledCommands}/{FirstId}.md");
+        File.WriteAllText(file, File.ReadAllText(file).Replace(original, changed));
+        AssertFailure(Capture(() => ValidationCommands.ValidateCommands(["--root", _root])),
+            original.StartsWith("user", StringComparison.Ordinal) ? "not-user-invocable" : "wrong-model-invocation-policy");
+    }
+
     [Theory]
     [InlineData(SourceCommands)]
     [InlineData(InstalledCommands)]

@@ -152,6 +152,8 @@ public sealed class ToolValidationCommandTests : IDisposable
         Assert.Equal(1, ValidationCommands.ExecuteReadiness(["emit", "--root", _fixture, "--verdict", "pass", "--evidence", evidenceRelative]));
         WriteReadinessEvidence(evidencePath, line: 94.99);
         Assert.Equal(1, ValidationCommands.ExecuteReadiness(["emit", "--root", _fixture, "--verdict", "pass", "--evidence", evidenceRelative]));
+        WriteReadinessEvidence(evidencePath, line: 101);
+        Assert.Equal(1, ValidationCommands.ExecuteReadiness(["emit", "--root", _fixture, "--verdict", "pass", "--evidence", evidenceRelative]));
         WriteReadinessEvidence(evidencePath, branch: 95, measuredBranch: 94.999);
         Assert.Equal(1, ValidationCommands.ExecuteReadiness(["emit", "--root", _fixture, "--verdict", "pass", "--evidence", evidenceRelative]));
         WriteReadinessEvidence(evidencePath, includeModule: false);
@@ -181,6 +183,7 @@ public sealed class ToolValidationCommandTests : IDisposable
         RejectMutation(record => record.Remove("evidencePath"));
         RejectMutation(record => record.Remove("evidenceSha256"));
         RejectMutation(record => record["evidencePath"] = "");
+        RejectMutation(record => record["evidencePath"] = null);
         RejectMutation(record => record["evidencePath"] = Path.Combine(_fixture, "absolute.md"));
         RejectMutation(record => record["evidenceSha256"] = null);
         RejectMutation(record => record["evidencePath"] = "README.md");
@@ -239,6 +242,8 @@ public sealed class ToolValidationCommandTests : IDisposable
         Reject(json => json["coberturaReport"] = 1);
         Reject(json => json["coberturaReport"] = null);
         Reject(json => json["coberturaSha256"] = null);
+        Reject(json => json.Remove("coberturaReport"));
+        Reject(json => json.Remove("coberturaSha256"));
         Reject(json => json["coberturaReport"] = ".engloop/out/readiness-coverage/missing.xml");
         Reject(json => ((JsonArray)json["modules"]!).Clear());
         Reject(json => ((JsonArray)json["modules"]!).Add(JsonNode.Parse(((JsonArray)json["modules"]!)[0]!.ToJsonString())));
@@ -280,6 +285,8 @@ public sealed class ToolValidationCommandTests : IDisposable
 
         File.WriteAllText(Path.Combine(_fixture, "module.csproj"), "<Project />");
         WriteConfig("../escape.csproj");
+        Assert.Equal(1, ValidationCommands.ValidateConfig(["--root", _fixture]));
+        WriteConfig("..");
         Assert.Equal(1, ValidationCommands.ValidateConfig(["--root", _fixture]));
 
         WriteConfig("module.csproj");

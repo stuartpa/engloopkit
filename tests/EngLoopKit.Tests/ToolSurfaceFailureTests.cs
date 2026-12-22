@@ -228,6 +228,7 @@ public sealed class ToolSurfaceFailureTests : IDisposable
         Assert.Equal(0, Program.Main(["validate", "learnings", "--root", SourceRoot]));
         Assert.Equal(0, Program.Main(["validate", "installation", "--root", SourceRoot]));
         Assert.Equal(0, Program.Main(["validate", "agent-surfaces", "--root", SourceRoot]));
+        Assert.Equal(1, Program.Main(["validate", "incident-context", "--root", SourceRoot]));
         Assert.Equal(1, Program.Main(["validate", "postmortem-learning", "--root", SourceRoot]));
         Assert.Equal(1, Program.Main(["validate", "repair-learning", "--root", SourceRoot]));
         Assert.Equal(2, Program.Main(["validate", "agent-entry", "--root", SourceRoot]));
@@ -242,6 +243,16 @@ public sealed class ToolSurfaceFailureTests : IDisposable
     [InlineData("source-changed", 1)]
     [InlineData("report-changed", 1)]
     [InlineData("missing-test-evidence", 1)]
+    [InlineData("missing-reviewer", 1)]
+    [InlineData("unclassified", 1)]
+    [InlineData("mixed-coverage", 1)]
+    [InlineData("old-schema", 1)]
+    [InlineData("failed-run", 1)]
+    [InlineData("empty-inventory", 1)]
+    [InlineData("unconfigured", 1)]
+    [InlineData("missing-assembly", 1)]
+    [InlineData("changed-suite", 1)]
+    [InlineData("missing-source", 1)]
     public void Reachability_requiresCurrentReviewOfEveryUnreachedPath(string scenario, int expected)
     {
         string Write(string relative, string text)
@@ -303,8 +314,8 @@ public sealed class ToolSurfaceFailureTests : IDisposable
                     id = group.GetProperty("id").GetString(),
                     pathSetSha256 = scenario == "stale-review" ? "obsolete" : group.GetProperty("pathSetSha256").GetString(),
                     disposition = scenario == "intended-gap" ? "intended-gap" : "reviewed-direct-only",
-                    rationale = "Caller-owned fixture branch not exposed by the generated entry point.",
-                    reviewer = "fixture",
+                    rationale = scenario == "unclassified" ? "" : "Caller-owned fixture branch not exposed by the generated entry point.",
+                    reviewer = scenario == "missing-reviewer" ? "" : "fixture",
                     testEvidence = scenario == "missing-test-evidence" ? null : new[] { Path.ChangeExtension(suite, ".cs") },
                     authorityPath = "NORTHSTAR.md",
                 } },
@@ -312,6 +323,23 @@ public sealed class ToolSurfaceFailureTests : IDisposable
         }
         if (scenario == "source-changed") File.AppendAllText(sourceFile, "\n// changed");
         if (scenario == "report-changed") File.AppendAllText(reportFile, " ");
+        if (scenario == "missing-assembly") Write("src/Logic.csproj", "<Project><AssemblyName>Other</AssemblyName></Project>");
+        var evidencePath = Path.Combine(_root, ".engloop/out/cov002-functional.json");
+        var evidence = JsonNode.Parse(File.ReadAllText(evidencePath))!;
+        if (scenario == "mixed-coverage") evidence["coverageScope"] = "combined";
+        if (scenario == "old-schema") evidence["schemaVersion"] = "0.9";
+        if (scenario == "failed-run") evidence["verdict"] = "functional-fail";
+        if (scenario is "empty-inventory" or "unconfigured")
+        {
+            var configPath = Path.Combine(_root, ".engloop/config.json");
+            var config = JsonNode.Parse(File.ReadAllText(configPath))!.AsObject();
+            if (scenario == "empty-inventory") config["moduleInventory"] = new JsonArray();
+            else config.Remove("coverageInputs");
+            File.WriteAllText(configPath, config.ToJsonString());
+        }
+        if (scenario == "changed-suite") evidence["suite"] = "tests/other.csproj";
+        if (scenario == "missing-source") evidence["productionSourceSha256"]!.AsObject().Remove(source);
+        File.WriteAllText(evidencePath, evidence.ToJsonString());
         Assert.Equal(expected, Program.Main(command));
     }
 
@@ -373,6 +401,8 @@ public sealed class ToolSurfaceFailureTests : IDisposable
             (source, "hooks:\n  SessionStart:\n    - type: command\n      command: dotnet tool run engloopkit validate agent-entry --stage speckit.engloop.21-postmortem --root .\n", "forbidden-agent-hooks"),
             (agent, "target: vscode\n", "forbidden-agent-target"),
             (source, "target: vscode\n", "forbidden-agent-target"),
+            (agent, "tools: [read]\n", "forbidden-agent-allowlist"),
+            (agent, "agents: []\n", "forbidden-agent-allowlist"),
         })
         {
             CopyCommandSurface();

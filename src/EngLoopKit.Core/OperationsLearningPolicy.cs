@@ -132,7 +132,12 @@ public static class OperationsLearningPolicy
         var firstHeading = Regex.Match(text, @"(?m)^## ").Index;
         var prologue = firstHeading > 0 ? text[..firstHeading] : text;
         if (!forRepairRouting)
+        {
             RecordFailure(failures, ReadField(prologue, "Status").ToUpperInvariant() != "COMPLETE", "postmortem-status-not-complete");
+            var causes = ExtractSection(text, "## Root causes", ["## "]);
+            var analysis = Regex.Replace(causes, @"(?m)^#+ .*$|^- \*\*[^*]+:\*\* *|<[^>\n]+>", string.Empty);
+            RecordFailure(failures, !IsSubstantive(analysis), "postmortem-root-cause-analysis-missing");
+        }
 
         var northstarPath = ResolveFixedRegularFile(root, "NORTHSTAR.md", failures, "northstar");
         var learningsPath = ResolveFixedRegularFile(root, "LEARNINGS.md", failures, "learnings-index");
@@ -409,11 +414,12 @@ public static class OperationsLearningPolicy
                 && string.Equals(metadata.Elements().Single(item => item.Name.LocalName == "id").Value, packageId, StringComparison.OrdinalIgnoreCase), "tool-package-version");
             if (command == "sek" && pm.SekEscape.Applicability == "RELEVANT" && version != pm.SekEscape.Version)
             {
-                var supplement = descriptor.GetProperty("sekVersionSupplement");
-                ProofRequire(pm.SekEscape.Version == "0.1.3" && supplement.GetProperty("priorVersion").GetString() == "0.1.3"
-                    && supplement.GetProperty("version").GetString() == version
-                    && supplement.GetProperty("postmortemSha256").GetString() == pm.Sha256
-                    && supplement.GetProperty("routeSha256").GetString() == routeHash, "version-supplement-binding");
+                ProofRequire(pm.SekEscape.Version == "0.1.3" && version == "0.1.4"
+                    && descriptor.TryGetProperty("sekVersionSupplement", out var supplement)
+                    && ReadJsonString(supplement, "priorVersion") == pm.SekEscape.Version
+                    && ReadJsonString(supplement, "version") == version
+                    && ReadJsonString(supplement, "postmortemSha256") == pm.Sha256
+                    && ReadJsonString(supplement, "routeSha256") == routeHash, "version-supplement-binding");
             }
         }
         ProofRequire(commands.Contains("sek"), "sek-tool-identity-missing");
@@ -463,6 +469,17 @@ public static class OperationsLearningPolicy
         foreach (var input in inputs.EnumerateObject())
             ProofRequire(Sha256(ResolveRepairProofFile(root, input.Name)) == input.Value.GetString(), "input-hash:" + input.Name);
     }
+
+    public static bool IsCurrentProofCheckpoint(JsonElement checkpoint, JsonElement phase, string identity)
+        => ReadJsonString(checkpoint, "schemaVersion") == "1.0"
+            && ReadJsonString(checkpoint, "artifactType") == "repair-proof-phase-checkpoint"
+            && ReadJsonString(checkpoint, "id") == ReadJsonString(phase, "id")
+            && ReadJsonString(checkpoint, "inputIdentity") == identity
+            && ReadJsonString(checkpoint, "executableDigest") == ComputeArgumentVectorDigest(
+                phase.GetProperty("executable").EnumerateArray().Select(item => item.GetString()!).ToArray())
+            && checkpoint.GetProperty("completed").ValueKind == JsonValueKind.True
+            && checkpoint.GetProperty("exitCode").GetInt32() == 0
+            && checkpoint.GetProperty("durationMilliseconds").GetDouble() is > 0 and <= 300000;
 
     public static string ResolveRepairProofFile(string root, string path, bool absoluteArtifact = false)
     {
@@ -1150,11 +1167,7 @@ public static class OperationsLearningPolicy
                     var checkpointPath = ResolveGovernedPath(root, checkpointRelative, ".engloop/out/repair-gates/", true).Full;
                     ProofRequire(Sha256(checkpointPath) == evidence.GetProperty("checkpointSha256").GetString(), "receipt-checkpoint-hash");
                     var checkpoint = ReadRepairProofJson(checkpointPath);
-                    ProofRequire(ReadJsonString(checkpoint, "schemaVersion") == "1.0" && ReadJsonString(checkpoint, "artifactType") == "repair-proof-phase-checkpoint"
-                        && ReadJsonString(checkpoint, "id") == ReadJsonString(phase, "id") && ReadJsonString(checkpoint, "inputIdentity") == identity
-                        && ReadJsonString(checkpoint, "executableDigest") == ComputeArgumentVectorDigest(phase.GetProperty("executable").EnumerateArray().Select(item => item.GetString()!).ToArray())
-                        && checkpoint.GetProperty("completed").ValueKind == JsonValueKind.True && checkpoint.GetProperty("exitCode").GetInt32() == 0
-                        && checkpoint.GetProperty("durationMilliseconds").GetDouble() is > 0 and <= 300000
+                    ProofRequire(IsCurrentProofCheckpoint(checkpoint, phase, identity)
                         && JsonElement.DeepEquals(checkpoint.GetProperty("artifactDigests"), evidence.GetProperty("artifactDigests")), "receipt-checkpoint-identity");
                     foreach (var artifact in checkpoint.GetProperty("artifactDigests").EnumerateObject())
                         ProofRequire(Sha256(ResolveRepairProofFile(root, artifact.Name)) == artifact.Value.GetString(), "receipt-output-digest");
