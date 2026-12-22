@@ -339,6 +339,7 @@ public sealed class OverlayCommandPrivateTests : IDisposable
 
         var shared = Path.Combine(_root, ".github", "agents");
         Directory.CreateDirectory(shared);
+        Directory.CreateDirectory(Path.Combine(shared, "preexisting"));
         File.WriteAllText(Path.Combine(shared, "existing.md"), "before");
         var snapshot = Invoke<object>("CaptureDirectorySnapshot", _root, ".github/agents");
         File.WriteAllText(Path.Combine(shared, "existing.md"), "changed");
@@ -347,8 +348,11 @@ public sealed class OverlayCommandPrivateTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => Invoke<object?>("AssertSnapshotPreserved", _root, snapshot));
         File.WriteAllText(Path.Combine(shared, "existing.md"), "changed");
         File.WriteAllText(Path.Combine(shared, "new.md"), "new");
+        Directory.CreateDirectory(Path.Combine(shared, "incomplete", "subdir"));
         Invoke<object?>("RemoveNewDirectoryFiles", _root, snapshot);
         Assert.False(File.Exists(Path.Combine(shared, "new.md")));
+        Assert.False(Directory.Exists(Path.Combine(shared, "incomplete")));
+        Assert.True(Directory.Exists(Path.Combine(shared, "preexisting")));
         Invoke<object?>("RestoreDirectorySnapshot", _root, snapshot);
         Assert.Equal("before", File.ReadAllText(Path.Combine(shared, "existing.md")));
     }

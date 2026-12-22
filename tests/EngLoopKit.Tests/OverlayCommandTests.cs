@@ -234,6 +234,8 @@ public sealed class OverlayCommandTests : IDisposable
         foreach (var (path, hash) in preserved)
             Assert.Equal(hash, OverlayArchive.Sha256File(Path.Combine(_target, path)));
         Assert.False(File.Exists(Path.Combine(_target, ".github", "agents", "speckit.bug.test.agent.md")));
+        Assert.False(Directory.Exists(Path.Combine(_target, ".specify", "extensions", "bug")));
+        Assert.False(Directory.Exists(Path.Combine(_target, ".specify", "extensions", "assess")));
         Assert.False(File.Exists(Path.Combine(_target, ".engloop-overlay", "packages", Path.GetFileName(next.Nupkg))));
         Assert.Equal(0, OverlayCommands.Execute(["verify", "--root", _target]));
         Assert.True(OverlayCommands.Execute(Upgrade(next.Extension)) == 0, OverlayCommands.LastError);
@@ -399,7 +401,8 @@ public sealed class OverlayCommandTests : IDisposable
     {
         version ??= _version;
         Directory.CreateDirectory(_artifactDir);
-        Run("dotnet", SourceRoot, "pack", "src/EngLoopKit.Tool/EngLoopKit.Tool.csproj", "-c", "Release", "-o", _artifactDir, "--nologo", "-m:1", "-p:PackageVersion=" + version);
+        Run("dotnet", SourceRoot, "pack", "src/EngLoopKit.Tool/EngLoopKit.Tool.csproj", "-c", "Release", "-o", _artifactDir,
+            "--artifacts-path", Path.Combine(_work, "build", version), "--nologo", "-m:1", "-p:PackageVersion=" + version);
         var nupkg = Directory.GetFiles(_artifactDir, "engloopkit." + version + ".nupkg").Single();
         var extension = Path.Combine(_artifactDir, "extension-" + version + ".zip");
         ZipFile.CreateFromDirectory(Path.Combine(SourceRoot, "extensions", "engloopkit"), extension, CompressionLevel.Optimal, includeBaseDirectory: false);

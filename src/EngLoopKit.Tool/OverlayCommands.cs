@@ -53,7 +53,7 @@ public static class OverlayCommands
 
     private static readonly string[] HookNames = ["pre-commit", "pre-push"];
 
-    private sealed record DirectorySnapshot(string RelativeDirectory, IReadOnlyDictionary<string, byte[]> Files);
+    private sealed record DirectorySnapshot(string RelativeDirectory, IReadOnlyDictionary<string, byte[]> Files, IReadOnlySet<string> Directories);
     private sealed record HookSnapshot(string HookName, byte[]? Content, byte[]? PriorContent);
     private sealed record RemovalItem(string RelativePath, string FullPath, bool IsDirectory);
 
@@ -1208,14 +1208,18 @@ check_overlay() {
     {
         var full = Path.Combine(root, relativeDirectory.Replace('/', Path.DirectorySeparatorChar));
         var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        var directories = new HashSet<string>(StringComparer.Ordinal);
         if (Directory.Exists(full))
         {
+            directories.Add(".");
+            foreach (var child in Directory.EnumerateDirectories(full, "*", SearchOption.AllDirectories))
+                directories.Add(Path.GetRelativePath(full, child));
             foreach (var file in Directory.GetFiles(full, "*", SearchOption.AllDirectories))
             {
                 files[Path.GetRelativePath(full, file).Replace('\\', '/')] = File.ReadAllBytes(file);
             }
         }
-        return new DirectorySnapshot(relativeDirectory, files);
+        return new DirectorySnapshot(relativeDirectory, files, directories);
     }
 
     private static void AssertSnapshotPreserved(string root, DirectorySnapshot snapshot)
@@ -1234,6 +1238,8 @@ check_overlay() {
     private static void RestoreDirectorySnapshot(string root, DirectorySnapshot snapshot)
     {
         var full = Path.Combine(root, snapshot.RelativeDirectory.Replace('/', Path.DirectorySeparatorChar));
+        foreach (var relative in snapshot.Directories)
+            Directory.CreateDirectory(Path.Combine(full, relative));
         foreach (var (relative, content) in snapshot.Files)
         {
             var path = Path.Combine(full, relative.Replace('/', Path.DirectorySeparatorChar));
@@ -1253,6 +1259,13 @@ check_overlay() {
             {
                 File.Delete(path);
             }
+        }
+        // An empty extension directory left by a failed upgrade looks installed on retry.
+        foreach (var directory in Directory.GetDirectories(full, "*", SearchOption.AllDirectories)
+                     .OrderByDescending(path => path.Length).Append(full))
+        {
+            if (!snapshot.Directories.Contains(Path.GetRelativePath(full, directory)) && !Directory.EnumerateFileSystemEntries(directory).Any())
+                Directory.Delete(directory);
         }
     }
 
